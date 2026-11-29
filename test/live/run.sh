@@ -4,10 +4,12 @@
 #     test/live/run.sh [gateway] [attachments]        # no argument: all
 #
 # Reads the configuration from the file CHAINTABLES_LIVE_ENV names, default env/live.env
-# (git-ignored; copy test/live/live.env.example), checks the login session of every profile
-# it will use, and runs test/live/runtests.jl, which prints what it is about to write to.
-# It holds no values. Nothing but that file configures the run: CHAINTABLES_LIVE_* and AWS_*
-# credential, profile and region variables exported in the shell are dropped first.
+# (git-ignored; copy test/live/live.env.example), checks every variable of the selection and
+# the login session of every profile it will use, prints what each test writes to, and runs
+# test/live/runtests.jl on the selected test_<name>_workflow.jl files in the test
+# environment. It holds no values. Nothing but that file configures the run:
+# CHAINTABLES_LIVE_* and AWS_* credential, profile and region variables exported in the
+# shell are dropped first.
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -39,13 +41,17 @@ while IFS= read -r line || [ -n "$line" ]; do
     [[ "$value" == *"<"*">"* ]] && die "$env_file:$n: $name still holds a placeholder from $example"
     export "$name=$value"
 done < "$env_file"
-export JULIA_LOAD_PATH="@:@stdlib"      # the package's own environment and the standard libraries
+export JULIA_LOAD_PATH="@:@stdlib"      # the test environment and the standard libraries
 
 # every variable of the selection is present, or stop here; then one session check per profile
-sessions="$("$julia" --startup-file=no test/live/config.jl "$@")"
+sessions="$("$julia" --startup-file=no --project=test \
+    -e 'include("test/fixtures/live.jl"); print_live_sessions(ARGS)' -- "$@")"
 while IFS=$'\t' read -r profile region; do
     aws sts get-caller-identity --profile "$profile" --region "$region" >/dev/null ||
         die "no valid session for profile '$profile'. For an Identity Center profile run: aws sso login --profile $profile   (--use-device-code if the browser balks); otherwise fix the profile's credentials"
 done < <(printf '%s\n' "$sessions" | sort -u)
 
-exec "$julia" --startup-file=no --project="$root" test/live/runtests.jl "$@"
+# the runner selects a test file by the start of its name
+selection=()
+for test in "$@"; do selection+=("test_$test"); done
+exec "$julia" --startup-file=no --project=test test/live/runtests.jl ${selection[@]+"${selection[@]}"}

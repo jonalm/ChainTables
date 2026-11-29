@@ -1,10 +1,13 @@
 # The live suite (test/live/, ADR-0030) never runs under `Pkg.test`, so a change to an
-# internal it calls went unnoticed until a live run (#92). This reads every
-# `ChainTables.f(…)` call in test/live/*.jl and checks that `ChainTables.f` exists and
-# has a method that takes that many positional arguments and those keyword names.
-# Argument types are not checked.
+# internal it calls went unnoticed until a live run. This reads every name that
+# test/live/*.jl brings in with `using ChainTables: …` and every call of
+# `ChainTables.f(…)` or of such a name, and checks that the name exists and that `f` has a
+# method that takes that many positional arguments and those keyword names. Argument
+# types are not checked.
 using Test
 using ChainTables: ChainTables
+
+include("fixtures/live.jl")
 
 const LIVE_DIR = joinpath(@__DIR__, "live")
 
@@ -18,8 +21,28 @@ struct LiveCall
     line::Int
 end
 
+# The names a live file brings in with `using ChainTables: …`.
+function imported_names(ex)
+    ex isa Expr || return Symbol[]
+    is_chaintables_using(ex) && return [only(a.args) for a in ex.args[1].args[2:end]]
+    return reduce(vcat, map(imported_names, ex.args); init = Symbol[])
+end
+
+function is_chaintables_using(ex)
+    ex.head === :using || return false
+    list = ex.args[1]
+    return list isa Expr && list.head === :(:) && list.args[1] == Expr(:., :ChainTables)
+end
+
+parse_live_file(file) = Meta.parseall(read(file, String); filename = file)
+
+const LIVE_FILES = filter(endswith(".jl"), readdir(LIVE_DIR; join = true))
+const LIVE_IMPORTS = unique(mapreduce(imported_names ∘ parse_live_file, vcat, LIVE_FILES))
+
 is_chaintables_call(ex) = ex.head === :call && is_chaintables_name(ex.args[1])
-is_chaintables_name(f) = f isa Expr && f.head === :. && f.args[1] === :ChainTables
+is_qualified_name(f) = f isa Expr && f.head === :. && f.args[1] === :ChainTables
+is_chaintables_name(f) = is_qualified_name(f) || f in LIVE_IMPORTS
+called_name(f) = is_qualified_name(f) ? f.args[2].value : f
 is_splat(a) = a isa Expr && a.head === :...
 is_parameters(a) = a isa Expr && a.head === :parameters
 is_keyword(a) = a isa Expr && a.head === :kw
@@ -45,7 +68,7 @@ function live_call(ex, file, line; extra = 0)
     splats = any(is_splat, args) || splats_parameters(args)
     keywords = vcat(parameter_names(args), [a.args[1] for a in args if is_keyword(a)])
     n_positional = splats ? nothing : length(positional) + extra
-    return LiveCall(ex.args[1].args[2].value, n_positional, keywords, file, line)
+    return LiveCall(called_name(ex.args[1]), n_positional, keywords, file, line)
 end
 
 # Every call in `ex`, depth first; `line` is the last line number seen.
@@ -68,12 +91,8 @@ function live_calls!(found, ex, file, line)
     return found
 end
 
-function live_calls_in(file)
-    ex = Meta.parseall(read(file, String); filename = file)
-    return live_calls!(LiveCall[], ex, basename(file), 0)
-end
+live_calls_in(file) = live_calls!(LiveCall[], parse_live_file(file), basename(file), 0)
 
-const LIVE_FILES = filter(endswith(".jl"), readdir(LIVE_DIR; join = true))
 const LIVE_CALLS = reduce(vcat, map(live_calls_in, LIVE_FILES))
 
 function takes_positional(m, n)
@@ -102,6 +121,14 @@ is_function_name(call) = getfield(ChainTables, call.name) isa Function
     @test length(LIVE_CALLS) > 50
 end
 
+@testset "imported_names finds the live suite's imports" begin
+    @test length(LIVE_IMPORTS) > 20
+end
+
+@testset "live suite imports a defined name: $name" for name in LIVE_IMPORTS
+    @test isdefined(ChainTables, name)
+end
+
 @testset "live suite calls a defined name: $(where_called(call))" for call in LIVE_CALLS
     @test isdefined(ChainTables, call.name)
 end
@@ -116,17 +143,13 @@ end
 
 # Two suites in one run drew the same id from the task RNG, because `@testset` restores
 # that RNG when it ends: the second suite's `create_chain` then lost slot 0.
-module LiveConfig
-    include(joinpath(@__DIR__, "live", "config.jl"))
-end
-
 @testset "live_run_id draws another id in each testset" begin
     ids = String[]
     @testset "first" begin
-        push!(ids, LiveConfig.live_run_id())
+        push!(ids, live_run_id())
     end
     @testset "next" begin
-        push!(ids, LiveConfig.live_run_id())
+        push!(ids, live_run_id())
     end
     @test ids[1] != ids[2]
     @testset "$id is 16 hex digits" for id in ids

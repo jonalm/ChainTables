@@ -42,7 +42,7 @@ holds only for an administrator who lacks unconditioned Invoke.
 
 **The live gateway test checks the negative case.** It calls Invoke directly
 with an event whose authorizer names another principal and asserts that AWS
-denies the call (`test/live/gateway.jl`). To do that, it needs the function's
+denies the call (`test/live/test_gateway_workflow.jl`). To do that, it needs the function's
 name, `CHAINTABLES_LIVE_GATEWAY_FUNCTION`.
 
 ## Considered options
