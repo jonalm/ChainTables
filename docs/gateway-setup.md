@@ -379,7 +379,7 @@ checks: after the gateway's `200` it stats the slot in the bucket it reads, and 
 pairing a bucket with another bucket's gateway raises `GatewayMismatchError` at the first
 `create_chain` or `commit!` instead of committing where nobody reads. The record that was
 written stays in the gateway's bucket, for its operator to look at. The live gateway test
-(`test/live/gateway.jl`, run with `test/live/run.sh gateway` from a git-ignored `env/live.env`;
+(`test/live/test_gateway_workflow.jl`, run with `test/live/run.sh gateway` from a git-ignored `env/live.env`;
 [ADR-0030](adr/0030-live-tests-are-a-separate-command-configured-from-outside-and-never-skip.md))
 is this section end to end: it constructs the chain exactly like this and commits, races and
 is refused against the real bucket.

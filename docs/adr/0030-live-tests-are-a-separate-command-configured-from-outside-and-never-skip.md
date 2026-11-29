@@ -52,8 +52,12 @@ themselves on from the environment.
 - **What a run writes to is printed first**: bucket, prefix, region, profile.
   Expiring those prefixes is the operator's lifecycle rule.
 - **No new dependency and no second environment** (ADR-0027): the live suite
-  resolves against the package's own project; `Test` and `Sockets` are standard
-  libraries. What the two suites share is `test/fixtures/`.
+  resolves against the test environment the offline suite uses (`test/Project.toml`,
+  a workspace member). What the two suites share is `test/fixtures/`, the live
+  configuration (`test/fixtures/live.jl`) included.
+- **Amended: the Guide's runner.** `test/live/runtests.jl` is the offline suite's
+  runner template; `run.sh gateway` runs `test/live/test_gateway_workflow.jl`, and
+  each testset in it writes a chain of its own under `<prefix>/<run id>/`.
 - **A tripwire in the offline suite** (`test/test_tracked_values.jl`) scans the
   tracked tree for an account id, a function URL's host id, an Identity Center
   start URL and an e-mail address that are not the documented placeholders. It

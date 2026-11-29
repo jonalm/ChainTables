@@ -1,5 +1,5 @@
-# What a test writes through a gateway. test/live/gateway.jl includes it too, so it needs
-# no other fixture.
+# What a test writes through a gateway. test/live/test_gateway_workflow.jl includes it
+# too, so it needs no other fixture.
 using ChainTables: CBOR
 
 # A CBOR map that passes the gateway's checks: a record-shaped map naming `user`.

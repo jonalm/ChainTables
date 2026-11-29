@@ -460,7 +460,7 @@ a signed header, which S3 enforces like any other.
   - a presigned PUT to a slot is denied;
   - `x/_attachments/<h>` is checked against `x`.
 
-  `test/live/attachments.jl` (`run.sh attachments`) proves all but the slot
+  `test/live/test_attachments_workflow.jl` (`run.sh attachments`) proves all but the slot
   item, which no gateway mints a URL for: `gateway/probe/attachment_probe.py
   slot` proves it with a URL signed under the gateway role. `attachment_probe.py
   policy` proves #92's statements: the retention cap, a presigned retention
