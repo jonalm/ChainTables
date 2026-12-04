@@ -3,7 +3,7 @@ const ENDPOINT_FORM = r"\A(https?)://([^/?#\s]+)/?\z"i
 const UNREADABLE_HEAD = "the response has no Content-Length or Last-Modified that " *
     "this client reads"
 
-# style: field a value or any callable that returns one, read once per request
+# `credentials`: a value, or any callable that returns one, read once per request.
 """
     S3ObjectStore(bucket; region, credentials, endpoint = nothing, path_style = false,
                   timeout = 60)

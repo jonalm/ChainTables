@@ -24,7 +24,6 @@ mutable struct Reader{T <: IO}
     pos::Int
 end
 
-# style: inferred the item's type is whatever the bytes hold
 # `decode` keeps the codec's name, not an I/O verb: the whole package and test/live
 # call it.
 """

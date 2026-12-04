@@ -73,7 +73,7 @@ function Base.showerror(io::IO, e::LostRaceError)
     return nothing
 end
 
-# style: field BioMeCore's commit!(::ChangeSet) keeps cause and throws it after it settles
+# BioMeCore's commit!(::ChangeSet) keeps cause and throws it after it settles.
 """
     CommitOutcomeUnknownError
 

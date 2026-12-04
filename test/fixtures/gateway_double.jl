@@ -79,7 +79,7 @@ end
 
 # The checks of the gateway in order (issue #54 §5). `caller` is the name the double
 # sees in the request context; `policy` is prefix => names.
-# style: field a test replaces `respond` mid-test, with a function of a new type each time
+# A test replaces `respond` mid-test, with a function of a new type each time.
 mutable struct GatewayDouble
     const s3::S3TestServer
     const credentials::Credentials
