@@ -1,6 +1,5 @@
 # A test sets `fault` mid-test to a function of a new type; a type
 # parameter for `clock` would make `Chain{InMemoryObjectStore}` name no chain.
-# The docstring is over 8 lines: the rules that a test relies on, and each keyword.
 """
     InMemoryObjectStore(; clock = () -> floor(Int64, time()),
                         fault = (verb, key, phase) -> nothing, seed = hash(time_ns()))

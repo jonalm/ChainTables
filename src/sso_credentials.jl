@@ -32,7 +32,6 @@ mutable struct ProfileCredentials{C}
     exported::Union{Nothing, ExportedCredentials}
 end
 
-# A long docstring: when the CLI runs, and what `login` does where, is the contract.
 # `exporter`, `login_with`, `setting` and `clock` are the CLI and the clock, which a test
 # replaces with Fakes.
 """

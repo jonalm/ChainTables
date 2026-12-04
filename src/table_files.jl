@@ -152,7 +152,6 @@ end
 unreadable_detail(e::Model.ModelError) = e.detail
 unreadable_detail(e::CBOR.DecodeError) = "$(e.detail) at byte $(e.offset)"
 
-# The name has no I/O verb: attachments.jl calls it and passes it as a keyword default.
 hash_file(file::AbstractString) = Base.open(hash_file, file)
 
 function hash_file(io::IO)

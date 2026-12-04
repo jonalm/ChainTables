@@ -24,7 +24,6 @@ function write_builder(local_copy::LocalCopy)
     return WriteBuilder(local_copy, head_file)
 end
 
-# Over 8 lines: each error is another answer to "did the commit happen".
 """
     commit!(w; comment = nothing)
 

@@ -1,6 +1,4 @@
 # The profile is stated here once: this docstring is the format's reference.
-# `encode` keeps the codec's name, not an I/O verb: the whole package and test/live
-# call it.
 """
     encode(x)
     encode(io::IO, x)

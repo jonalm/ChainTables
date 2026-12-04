@@ -24,8 +24,6 @@ mutable struct Reader{T <: IO}
     pos::Int
 end
 
-# `decode` keeps the codec's name, not an I/O verb: the whole package and test/live
-# call it.
 """
     decode(bytes::AbstractVector{UInt8})
     decode(io::IO)

@@ -1,4 +1,3 @@
-# `table` and `shape` name no I/O: the names are the package's API (ADR-0024).
 """
     table(local_copy, name)
 
