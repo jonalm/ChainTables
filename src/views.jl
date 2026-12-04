@@ -1,5 +1,3 @@
-# `table` and `shape` name no I/O: the names are the package's API (ADR-0024).
-# style: inferred the types of the view's columns come from the table's shape at run time
 """
     table(local_copy, name)
 

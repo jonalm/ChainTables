@@ -60,8 +60,7 @@ function ForwardRead(f, chain::Chain, last; parent, path, keep_bytes)
     )
 end
 
-# Over 8 lines: which records are yielded, and on whose word, is the contract
-# (ADR-0040). `keep_bytes` is set only by tests: the second read of a record is reached
+# `keep_bytes` is set only by tests: the second read of a record is reached
 # in production only with over 64 MiB of records waiting.
 """
     read_forward(f, chain, first, last; parent = nothing, path = nothing)

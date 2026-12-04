@@ -24,7 +24,6 @@ function write_builder(local_copy::LocalCopy)
     return WriteBuilder(local_copy, head_file)
 end
 
-# Over 8 lines: each error is another answer to "did the commit happen".
 """
     commit!(w; comment = nothing)
 
@@ -169,7 +168,7 @@ end
 
 function put_commit_record(chain::Chain, chain_id, slot, bytes)
     transaction_hash = TransactionHash(Ops.transaction_hash(bytes))
-    # style: catch-all any failure after the put began leaves the outcome unknown (ADR-0045)
+    # Any failure after the put began leaves the outcome unknown (ADR-0045).
     found = try
         put_record(chain, chain_id, slot, bytes)
     catch e
@@ -205,7 +204,7 @@ function write_commit_head!(local_copy::LocalCopy, chain::Chain, transaction_has
     head_file = local_copy.head
     slot = head_file.slot + 1
     new_head = next_head(head_file.chain_id, slot, transaction_hash.bytes, staged)
-    # style: catch-all whatever stops the head write, the record has landed (ADR-0045)
+    # Whatever stops the head write, the record has landed (ADR-0045).
     try
         write_head!(local_copy, new_head)
     catch e

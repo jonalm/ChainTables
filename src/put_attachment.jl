@@ -1,4 +1,3 @@
-# The docstring is over 8 lines: what is hashed, sent and retried is the contract.
 """
     put_attachment(chain, path)
     put_attachment(chain, io)

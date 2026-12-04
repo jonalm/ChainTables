@@ -32,7 +32,6 @@ mutable struct ProfileCredentials{C}
     exported::Union{Nothing, ExportedCredentials}
 end
 
-# A long docstring: when the CLI runs, and what `login` does where, is the contract.
 # `exporter`, `login_with`, `setting` and `clock` are the CLI and the clock, which a test
 # replaces with Fakes.
 """
@@ -88,7 +87,7 @@ end
 
 function exported_text(source::ProfileCredentials)
     profile, setting = source.profile, source.cli.setting
-    # style: catch-all the exporter may be the caller's; any failure means no credentials
+    # The exporter may be the caller's; any failure means no credentials.
     try
         return export_with_login(source)
     catch e
@@ -110,7 +109,7 @@ end
 function export_with_login(source::ProfileCredentials)
     profile, cli = source.profile, source.cli
     (source.login && cli.interactive()) || return cli.exporter(profile)
-    # style: catch-all any failed export is answered by one login and one more export
+    # Any failed export is answered by one login and one more export.
     try
         return cli.exporter(profile)
     catch e

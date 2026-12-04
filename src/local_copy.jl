@@ -33,7 +33,6 @@ end
 table_hashes(::Nothing) = Dict{String, Vector{UInt8}}()
 table_hashes(head_file::Head) = Dict(head_file.tables)
 
-# `open`, `head` and `tables` name no I/O: the names are the package's API (ADR-0019).
 """
     open(chain, path)
 

@@ -9,7 +9,6 @@ const ATTACHMENTS_SEGMENT = "_attachments"
 const CACHE_DIRECTORY_RULE = "it is a record-cache directory, and must be portable to " *
     "every filesystem"
 
-# A long docstring: the keywords are the whole configuration of a client.
 # No accessors: callers read `bucket`, `prefix` and `store` as fields (ADR-0019).
 """
     Chain(bucket, prefix; store = nothing, gateway = nothing, region = nothing,

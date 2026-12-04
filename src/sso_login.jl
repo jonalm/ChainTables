@@ -18,7 +18,7 @@ Examples: test/test_sso_login_examples.jl
 function sso_login(profile::AbstractString; device_code = false, runner = run_sso_login)
     isempty(profile) && throw(ArgumentError("sso_login: profile must not be empty"))
     command = login_command(profile, device_code)
-    # style: catch-all the runner may be the caller's; whatever stops it, the login failed
+    # The runner may be the caller's; whatever stops it, the login failed.
     try
         runner(command)
     catch e
