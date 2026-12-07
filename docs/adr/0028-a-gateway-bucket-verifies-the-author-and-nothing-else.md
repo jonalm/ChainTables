@@ -106,7 +106,7 @@ memoized per access key id, so refreshed credentials for another identity fetch
 again. It reaches `client.user` through `record_author(store)` (public, a method a
 store type may define), whose default is `USER`, else `USERNAME`, from the environment, and whose gateway method
 returns the STS name; `ENV` is ignored on a gateway store, and no keyword for an
-explicit author name exists. This is an internal dispatch, not a fifth verb on
+explicit author name exists. It is a public hook a store type defines, not a fifth verb on
 the object-store port (ADR-0010).
 
 `record_user = false` with a gateway is refused at `Chain` construction: the

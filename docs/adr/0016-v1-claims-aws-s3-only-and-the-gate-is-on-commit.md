@@ -112,4 +112,4 @@ modes this ADR exists to exclude.
 **Amended (julia-style v1.0 adoption 4a, 2026-11-27)**: `open` warned, once per process, that
 commits would refuse. The `julia-style` skill bars `@warn` in the package: a
 caller can neither catch nor test a log line. Nothing fails at `open`, and the refusal at `commit!` and
-`create_chain` names the endpoint and the field that lifts it, so `open` is silent.
+`create_chain` names the endpoint and the keyword that makes the promise, so `open` is silent.

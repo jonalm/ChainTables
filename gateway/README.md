@@ -38,10 +38,10 @@ The Lambda environment carries:
   neither (a positive integer of days); set by `setup-locked-bucket.sh`. See
   `docs/gateway-setup.md`, "A locked bucket".
 
-Both are read once and cached: in Lambda at startup, when `handler.py` is imported (so
+All are read once and cached: in Lambda at startup, when `handler.py` is imported (so
 importing boto3 and building the S3 client happen in the INIT phase, not inside somebody's
-first request), elsewhere at the first request. A missing bucket or an unreadable policy
-fails the startup, so every request errors rather than some being served.
+first request), elsewhere at the first request. A missing bucket, an unreadable policy, or a lock pair
+half set or invalid fails the startup, so every request errors rather than some being served.
 
 ## Policy config
 

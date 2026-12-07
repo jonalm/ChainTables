@@ -18,7 +18,7 @@ function to call, where there is one.
 | `FingerprintMismatchError` | apply, commit pre-check, verify | `repair!(copy)` |
 | `DivergenceError` | repair | this machine cannot reproduce the chain |
 | `UnsupportedStoreError` | commit, create_chain | use AWS, or set `assume_first_writer_wins` |
-| `RewrittenChainError` | sync, commit, repair, commit_log: any fetch whose bytes contradict what the copy applied | stop; the bucket was written from outside the protocol |
+| `RewrittenChainError` | sync, commit, create_chain, repair, commit_log, as_of, slot_at: any fetch whose bytes contradict what the copy applied | stop; the bucket was written from outside the protocol |
 | `ChainNotFoundError` | sync, as_of, slot_at | wrong bucket or prefix, **or** a truncated chain |
 | `NotALocalCopyError` | open | this file is not ours |
 | `LayoutVersionError` | open | a newer client wrote it; rebuild, or upgrade |

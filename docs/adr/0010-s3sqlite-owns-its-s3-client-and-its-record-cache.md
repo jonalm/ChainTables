@@ -48,7 +48,7 @@ failure), and that read-back answers the whole question from chain state alone:
 | --- | --- |
 | our `transaction_hash` | success — only the acknowledgement was lost |
 | a different `transaction_hash` | lost the race; raise, carrying identity only |
-| nothing | the request never landed; retry, bounded (*amended by ADR-0045*: when the retries run out, `commit!` raises `CommitOutcomeUnknownError` naming the record) |
+| nothing | the request never landed; retry, bounded (*amended by ADR-0045*: when the retries run out on a transport failure, `commit!` raises `CommitOutcomeUnknownError` naming the record; when every attempt was a `412` and the read-back found nothing, the put raises `RewrittenChainError`, from `commit!` and `create_chain` alike) |
 
 So the transport owes the protocol only *the PUT succeeded* or *it did not*, plus
 text for the error message. The read-back is promoted from a disambiguation to
