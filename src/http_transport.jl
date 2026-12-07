@@ -96,7 +96,7 @@ function stream_downloader(stall::Real, deadline)
     return downloader
 end
 
-# style: non-public Downloads has no public option to refuse a redirect or end a stall
+# Downloads has no public option to refuse a redirect or end a stall.
 function set_stream_options(easy, stall::Real, deadline)
     seconds = ceil(Int, stall)  # libcurl counts the low-speed window in whole seconds
     Downloads.Curl.setopt(easy, Downloads.Curl.CURLOPT_FOLLOWLOCATION, false)

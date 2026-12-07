@@ -6,8 +6,6 @@ const CHANGED_WHILE_HASHED = "the cached file changed while it was hashed, so so
     "other than ChainTables writes to the attachment cache, which ChainTables keeps " *
     "read-only: stop it"
 
-# The docstring is over 8 lines: when the store is asked, and what the cache vouches
-# for, is the contract.
 """
     attachment(local_copy, hash)
 

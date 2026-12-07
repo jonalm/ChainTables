@@ -28,7 +28,7 @@ struct S3TestRequest
     body::Vector{UInt8}
 end
 
-# style: field a test replaces `respond` mid-test, with a function of a new type each time
+# A test replaces `respond` mid-test, with a function of a new type each time.
 mutable struct S3TestServer
     const server::Sockets.TCPServer
     const port::Int

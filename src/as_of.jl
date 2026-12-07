@@ -3,8 +3,6 @@ const AS_OF_PREFIX = "chaintables-as_of-"
 const PINNED_HEAD_DIFFERS = "the pinned copy's head is not the result of the record " *
     "in its slot"
 
-# Over 8 lines: which given paths are opened, replayed or refused is the contract
-# (ADR-0015, ADR-0023).
 """
     as_of(chain, target; path = nothing)
 
