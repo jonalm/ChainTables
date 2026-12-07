@@ -193,17 +193,21 @@ of it. Two implementations of the format agree on every record and every
 fingerprint, and neither reads the other's local copies. Each owns its layout,
 and the head file's magic marks ownership: this implementation's is
 `chaintables/v<layout_version>/head`, and another implementation gives its heads
-a magic of its own. An implementation refuses a directory it did not write
-rather than guessing at it; the user syncs a fresh copy, which replays from the
-record cache.
+a magic of its own. An implementation refuses a directory whose `heads/` holds
+files it did not write, rather than guessing at it and before its sweep deletes
+anything; the user syncs a fresh copy, which replays from the record cache.
+`tables/` and the directory's root cannot mark ownership: a crash before a
+copy's first head leaves table files and no head, which is still the
+implementation's own, fresh copy.
 
 The three refusals at open, stated for any implementation:
 
 - **Not a local copy** (`NotALocalCopyError`): the path is a file
   (`not_a_directory`), a non-empty directory without the implementation's layout
-  (`no_layout`), or a directory whose head file does not begin with the
-  implementation's magic (`foreign_head`). Nothing here is this
-  implementation's.
+  (`no_layout`), or a `heads/` holding a file the implementation did not write
+  (`foreign_head`): a head-named file that does not begin with its magic, or,
+  with no head-named file, any entry but its own `.tmp` files and dotfiles.
+  Nothing here is this implementation's.
 - **Layout version** (`LayoutVersionError`): the head is the implementation's
   own, but under another layout version — a magic of its family with another
   version, or a `layout_version` it does not write — or with a `format_version`

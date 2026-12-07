@@ -123,6 +123,35 @@ end
     end
 end
 
+@testset "open refuses a copy whose heads are another implementation's" begin
+    mktempdir() do dir
+        mkdir(joinpath(dir, "heads"))
+        mkdir(joinpath(dir, "tables"))
+        write(joinpath(dir, "heads", "000000000005.head"), "not ours")
+        touch(joinpath(dir, "tables", "0"^64))
+        err = @test_throws(
+            NotALocalCopyError, "ChainTables did not write the head file.",
+            ChainTables.open(NoChain(), dir)
+        )
+        @test err.value.reason === :foreign_head
+        @test err.value.file == "heads/000000000005.head"
+        @test table_names(dir) == ["0"^64]
+    end
+end
+
+@testset "open sweeps a copy with no head and only its own leftovers in heads" begin
+    mktempdir() do dir
+        mkdir(joinpath(dir, "heads"))
+        mkdir(joinpath(dir, "tables"))
+        touch(joinpath(dir, "heads", "000000000001.tmp"))
+        touch(joinpath(dir, "heads", ".DS_Store"))
+        touch(joinpath(dir, "tables", "0"^64))
+        close(ChainTables.open(NoChain(), dir))
+        @test head_names(dir) == [".DS_Store"]
+        @test table_names(dir) == String[]
+    end
+end
+
 # Windows refuses a file name that ends in a newline.
 if !Sys.iswindows()
     @testset "open leaves a name that is no head and no table file" begin

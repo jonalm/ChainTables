@@ -1,4 +1,5 @@
 const TABLE_NAME = r"\A[0-9a-f]{64}\z"
+const HEAD_TMP_NAME = r"\A[0-9]{12}\.tmp\z"
 
 """
     LocalCopy
@@ -181,6 +182,10 @@ is_empty_or_absent(path) = !isdir(path) || isempty(readdir(path))
 # through to the next lower head, and the crash window leaves at most two.
 function read_highest_usable_head(path, expected)
     names = sort!(filter(contains(HEAD_NAME), readdir(heads_dir(path))); rev = true)
+    if isempty(names)
+        check_no_foreign_head(path)
+        return nothing
+    end
     faults = String[]
     for name in names
         try
@@ -197,11 +202,23 @@ function read_highest_usable_head(path, expected)
             push!(faults, "$file $(e.detail)")
         end
     end
-    isempty(names) && return nothing
     file = "heads/$(first(names))"
     detail = join(faults, "; ")
     throw(LocalCopyInconsistentError(; path, file, reason = :no_usable_head, detail))
 end
+
+# With no head of ours, an entry in `heads/` other than our own `.tmp` or a dotfile (such
+# as Finder's `.DS_Store`) is another implementation's head: refuse before the sweep
+# deletes its table files (ADR-0023).
+function check_no_foreign_head(path)
+    entries = readdir(heads_dir(path))
+    foreign = findfirst(is_foreign_head_entry, entries)
+    foreign === nothing && return nothing
+    file = "heads/$(entries[foreign])"
+    throw(NotALocalCopyError(; path, file, reason = :foreign_head))
+end
+
+is_foreign_head_entry(name) = !(startswith(name, ".") || contains(name, HEAD_TMP_NAME))
 
 function read_usable_head(path, name, expected)
     head_file = decode_head(read(joinpath(heads_dir(path), name)))
