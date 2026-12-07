@@ -186,6 +186,31 @@ non-empty directory without `heads/` and `tables/` is *not a local copy*, a hard
 error. Genesis through `create_chain` (ADR-0019) writes slot 0's head, whose
 `tables` list may be empty.
 
+## A local copy is not portable between implementations
+
+The format is the records and the state fingerprint; the local copy is not part
+of it. Two implementations of the format agree on every record and every
+fingerprint, and neither reads the other's local copies. Each owns its layout,
+and the head file's magic marks ownership: this implementation's is
+`chaintables/v<layout_version>/head`, and another implementation gives its heads
+a magic of its own. An implementation refuses a directory it did not write
+rather than guessing at it; the user syncs a fresh copy, which replays from the
+record cache.
+
+The three refusals at open, stated for any implementation:
+
+- **Not a local copy** (`NotALocalCopyError`): the path is a file
+  (`not_a_directory`), a non-empty directory without the implementation's layout
+  (`no_layout`), or a directory whose head file does not begin with the
+  implementation's magic (`foreign_head`). Nothing here is this
+  implementation's.
+- **Layout version** (`LayoutVersionError`): the head is the implementation's
+  own, but under another layout version — a magic of its family with another
+  version, or a `layout_version` it does not write — or with a `format_version`
+  above what it reads. Rebuild, never migrate; or upgrade.
+- **Wrong chain** (`WrongChainError`): the head is the implementation's own and
+  readable, and its `chain_id` is not the chain being opened or synced.
+
 ## Considered options
 
 - **The table file as a bare CBOR item**, hash taken over separator plus file.

@@ -198,16 +198,16 @@ the plain store's behaviour is unchanged. This amends ADR-0010's retry rule.
 
 ## Considered options
 
-- **The server authors the record, `format_version` 2.** ADR-0006's
-  "server era" note, and the shape its attestation-region discussion settled
-  on: the client sends ops, the server builds and hashes the record. Rejected.
+- **The server authors the record, `format_version` 2.** The shape ADR-0006
+  first expected of a server: the client sends ops, the server builds and
+  hashes the record. Rejected.
   The server would then be a ChainTables client — it must know the parent, the
   fingerprint, the encoder — so every format change is a server deployment, the
   server's version gates every commit, and a server bug forks every chain it
   fronts. It also forces the format bump before any client can use a gated
   bucket. Validating instead leaves the format alone, keeps every client-side
   guarantee where it is, and makes the gateway a few hundred lines that never
-  need to change when the format does. ADR-0006's note is superseded in place.
+  need to change when the format does.
 - **Stage-then-promote for large records**: the client puts the bytes to a
   reserved `staging/` name directly and the gateway copies them into the slot,
   lifting the 4 MiB cap. Rejected: a second write path, a reserved name the
@@ -239,8 +239,8 @@ the plain store's behaviour is unchanged. This amends ADR-0010's retry rule.
 
 ## Consequences
 
-- **ADR-0006 is amended in place**: its "server authors" option and "the
-  server era is `format_version` 2" consequence are superseded by this ADR;
+- **ADR-0006 is amended in place**: a server validates and never authors, and
+  needs no `format_version` bump or `server` field;
   `client.user` gains a second reading — advisory on a plain bucket, verified on
   a gateway bucket — and `record_user = false` is refused with a gateway.
 - **ADR-0010 is amended in place**: `429` is retryable, and the object-store

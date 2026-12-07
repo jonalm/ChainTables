@@ -208,6 +208,9 @@ The one file in a local copy that says which transaction record the content is
 the result of, and which table file holds each table. Named by slot, written once,
 and written after every table file it names, so that a head that exists names
 files that are complete. Everything a client keeps for itself lives here.
+Its `format_version`, `chain_id`, `slot`, `transaction_hash` and
+`state_fingerprint` copy values from the chain; its `layout_version`, like the
+sweep and the pin, is local layout, which another implementation does not share.
 _Avoid_: manifest, index, metadata file, catalog, reserved table
 _See_: [ADR-0023](docs/adr/0023-the-local-copy-is-hash-named-table-files-and-a-slot-named-head.md)
 
@@ -265,7 +268,7 @@ store returned names it, and a hit that fails is fetched again before the chain 
 blamed. Distinct from the local copy, which is derived from the records rather than a
 copy of them.
 _Avoid_: blob cache, object cache, store, mirror
-_See_: [ADR-0010](docs/adr/0010-s3sqlite-owns-its-s3-client-and-its-record-cache.md), [ADR-0040](docs/adr/0040-the-record-cache-is-not-the-chains-word.md)
+_See_: [ADR-0010](docs/adr/0010-the-package-owns-its-s3-client-and-its-record-cache.md), [ADR-0040](docs/adr/0040-the-record-cache-is-not-the-chains-word.md)
 
 **Object store**:
 The four operations ChainTables needs of a bucket — fetch one object, put one object
@@ -278,7 +281,7 @@ Put-if-absent is the load-bearing one: a store that overwrites instead of
 failing does not raise, it splits the chain. Only AWS S3 is supported for that
 reason.
 _Avoid_: backend, adapter, driver, blob store, client (that is the process)
-_See_: [ADR-0010](docs/adr/0010-s3sqlite-owns-its-s3-client-and-its-record-cache.md)
+_See_: [ADR-0010](docs/adr/0010-the-package-owns-its-s3-client-and-its-record-cache.md)
 
 **Gateway**:
 The one function that may fill a slot in a gateway bucket, and does so only

@@ -5,9 +5,7 @@ status: accepted
 # The public surface is two types, qualified, and nothing is exported
 
 ChainTables exports no names. Everything is reached as `ChainTables.sync!(copy)`,
-`ChainTables.commit!(w)`, `ChainTables.as_of(chain, 40)` — the precedent is
-SQLite.jl, which exports only `DBInterface`, `SQLiteException` and `@sr_str`. The
-names this
+`ChainTables.commit!(w)`, `ChainTables.as_of(chain, 40)`. The names this
 package wants most are `open`, `close`, `commit!` and `verify`, three of which
 collide with `Base` and all of which are too common to own. `Base.close` is
 extended, because the local copy is a handle; `Base.open` is not, because
