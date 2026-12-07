@@ -12,8 +12,13 @@ Default canonical labels, unchanged. See `docs/agents/triage-labels.md`.
 
 Single-context: `CONTEXT.md` + `docs/adr/` at the repo root. See `docs/agents/domain.md`.
 
-Julia style: before you write or edit Julia, read
-~/.cache/julia-style/v1.0/JULIA_STYLE.md, then the sub-files it names for your task.
-If that folder does not exist, run once:
-gh repo clone jonalm/julia_codestyle ~/.cache/julia-style/v1.0 -- --depth 1 --branch v1.0
-If the clone fails, stop and tell the user. Never write Julia from memory of the Guide.
+### Julia style
+
+Before writing, editing or reviewing Julia (`src/`, `test/`), load the `julia-style` skill. If it is not installed, stop and tell the user.
+
+## Repo conventions
+
+- Tests: `julia --project=test test/runtests.jl` (ParallelTestRunner; `test/` is a workspace project; a name argument filters, e.g. `test_sync`). Files are named after the source file they test (`src/Model/shape.jl` → `test_model_shape`): `test_<name>.jl` for its internals, `test_<name>_examples.jl` for its public API as a user calls it, `test_<topic>_workflow.jl` for a scenario across files; shared setup in `test/fixtures/`, included by path. `test/test_readme_workflow.jl` is the README's worked example: change both together.
+- Live tests against AWS are a separate command, `test/live/run.sh`, never part of the offline suite (ADR-0030).
+- Gateway (Python): `uv run --directory gateway pytest`.
+- `CI.yml` pins one literal `transaction_hash` and `state_fingerprint` on every OS: a failure there is a chain break, not a flake (ADR-0022).

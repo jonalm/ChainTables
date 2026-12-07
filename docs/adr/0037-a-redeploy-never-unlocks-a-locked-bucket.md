@@ -16,7 +16,8 @@ slots with no retention and no error. Issue #69.
 ## Decision
 
 **`deploy.sh` merges the bucket policy by `Sid`.** It owns `GatewayPuts`,
-`OnlyTheGatewayPuts`, `DenyInsecureTransport` and `Read<n>`, rewrites those
+`OnlyTheGatewayPuts`, `DenyInsecureTransport` and `Read<n>` (*amended by
+ADR-0046*: and `DenyPresignedSlotPuts`, `DenyGatewayPresignedNonPuts`), rewrites those
 from its arguments (a dropped `--reader` loses its `Read<n>`), and keeps every
 other statement as it is. A statement without a `Sid` cannot be merged, and
 the script refuses rather than drop it. A failure to read the policy, other
@@ -49,8 +50,9 @@ where it used to check only that the `Sid`s existed.
 ## Consequences
 
 - On a plain bucket, a statement added by hand now survives a redeploy. One
-  named `GatewayPuts`, `OnlyTheGatewayPuts`, `DenyInsecureTransport` or
-  `Read<n>` is still overwritten.
+  named `GatewayPuts`, `OnlyTheGatewayPuts`, `DenyInsecureTransport`,
+  `DenyPresignedSlotPuts`, `DenyGatewayPresignedNonPuts` or `Read<n>` is still
+  overwritten.
 - `deploy.sh` reads the bucket's Object Lock configuration and policy, so the
   deploying principal needs `s3:GetBucketObjectLockConfiguration` and
   `s3:GetBucketPolicy`; an administrator has both.

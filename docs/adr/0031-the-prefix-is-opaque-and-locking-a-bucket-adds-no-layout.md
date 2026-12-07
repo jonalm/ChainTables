@@ -36,7 +36,9 @@ from the first two segments, plus `retain-until`.
   own code that builds prefixes.
 - **The gateway writes no tags.** `retain-until` duplicated the Object Lock
   retention date, which S3 records authoritatively (`GetObjectRetention`). The
-  execution role no longer needs `s3:PutObjectTagging`.
+  execution role no longer needs `s3:PutObjectTagging`. (*Amended by
+  ADR-0046*: still no tag on a slot; a minted attachment URL signs
+  `x-amz-tagging`, so the role holds `s3:PutObjectTagging` on attachment keys.)
 - **A locked put carries** SSE-KMS with the configured key and the bucket key,
   COMPLIANCE retention until now + n days, and the SHA-256 checksum.
 - **Opaque, within a portable alphabet.** Amended by ADR-0034: each

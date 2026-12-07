@@ -34,6 +34,9 @@ The Lambda environment carries:
 - `CHAINTABLES_BUCKET` — the bucket this gateway fronts. Required; no default.
 - `CHAINTABLES_POLICY` — path of the policy file. Default: `policy.json` beside `handler.py`,
   which is where `build.sh --policy` puts it.
+- `CHAINTABLES_KMS_KEY_ARN`, `CHAINTABLES_RETENTION_DAYS` — a locked bucket only, both or
+  neither (a positive integer of days); set by `setup-locked-bucket.sh`. See
+  `docs/gateway-setup.md`, "A locked bucket".
 
 Both are read once and cached: in Lambda at startup, when `handler.py` is imported (so
 importing boto3 and building the S3 client happen in the INIT phase, not inside somebody's

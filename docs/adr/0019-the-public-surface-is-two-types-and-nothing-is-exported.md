@@ -91,8 +91,9 @@ it names is an error*, runs at `commit!` against the model, where real state is
 what it is checked against.
 
 The four type tags are `Int64`, `Float64`, `String` and `Vector{UInt8}`, one per
-value type (ADR-0025). `Int`, `Bool`, `DateTime` and `AbstractString` are refused
-by name. This is the one place the project's "do not over-restrict argument
+value type (ADR-0025). `Bool`, `DateTime` and `AbstractString` are refused (with a
+hint where one helps, as for `Int32` and `Float32`); `Int` is accepted only as
+`Int64`, which it is on a 64-bit platform. This is the one place the project's "do not over-restrict argument
 types" rule is deliberately inverted: a tag mapping to two value types, or to
 none, is the divergence the design exists to prevent. Row sets are any Tables.jl
 row table, because that is what a table view yields (ADR-0024).
@@ -149,8 +150,8 @@ nothing else: any fixture helper added there becomes a second API to keep stable
 - **`open` creates the directory when it is absent**, unbound and fresh —
   ADR-0023 names that a legitimate open state, and binding happens at the
   first `sync!`.
-- **There is no open-time warning** (amended with the adoption of the Julia style
-  guide v1.0). ADR-0016's non-AWS store was a `@warn` with `maxlog = 1` per
+- **There is no open-time warning** (amended with the adoption of the julia-style
+  skill (v1.0)). ADR-0016's non-AWS store was a `@warn` with `maxlog = 1` per
   process, and `as_of` warned through the same path; this ADR first had a second,
   for a foreign database library, which left with ADR-0022. The refusal at
   `commit!` stands, and was never suppressed.

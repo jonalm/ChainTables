@@ -174,8 +174,8 @@ _See_: [ADR-0025](docs/adr/0025-ops-and-rows-are-typed-values-ordered-by-key-and
 ### Clients
 
 **Client**:
-One process with its own local copy and its own cache of transaction records.
-Clients never talk to each other; they agree only through the chain.
+One process with its own local copy. Clients on one machine share its record
+cache. Clients never talk to each other; they agree only through the chain.
 _Avoid_: user, node, peer, replica
 _See_: [ADR-0019](docs/adr/0019-the-public-surface-is-two-types-and-nothing-is-exported.md)
 
@@ -269,7 +269,8 @@ _See_: [ADR-0010](docs/adr/0010-s3sqlite-owns-its-s3-client-and-its-record-cache
 
 **Object store**:
 The four operations ChainTables needs of a bucket — fetch one object, put one object
-only if its key is absent, stat one key, list a prefix. Attachments add an internal
+only if its key is absent, stat one key, list a prefix — plus the namespace its
+records are cached under (ADR-0040). Attachments add an internal
 streamed put and get beside them, not new operations of the seam (ADR-0046). It is ChainTables's own seam,
 so the real client and the in-process double are interchangeable, and it carries
 no delete.
@@ -370,7 +371,8 @@ _See_: [ADR-0015](docs/adr/0015-as-of-addresses-slots-never-time.md)
 ### Writing
 
 **Write builder**:
-The only way to create a transaction record. Reads go through table views; only
+The only way to create a transaction record after the genesis record, which
+`create_chain` writes. Reads go through table views; only
 writes pass through the builder. A builder is a value, and it is used once: it
 collects the ops of one transaction record, and committing it consumes it. It is
 never re-run, because a commit that loses its slot is raised rather than retried.

@@ -8,7 +8,7 @@ ADR-0014 holds a bound copy's head against its own slot `N` before every sync
 and commit. An absent slot, or bytes of another hash, is a rewritten chain,
 and bytes naming another chain are the wrong chain. ADR-0014 counted one
 `fetch_object` of slot `N` for this. In practice the record cache served it.
-ADR-0040 made `check_head_slot` go to the store only when the cached bytes did
+ADR-0040 made `check_head_slot` (now `fetch_head_slot`) go to the store only when the cached bytes did
 not hash to the head. A warm cache holds the head's own bytes, so the store
 was never asked, and the check passed whatever the store held.
 
@@ -23,14 +23,14 @@ ADR-0040 listed this gap and left it for its own issue.
 
 ## Decision
 
-**`check_head_slot` fetches slot `N` from the store, past the record cache,
+**`fetch_head_slot` fetches slot `N` from the store, past the record cache,
 every time.** `sync!`, `commit!`'s pre-check and `as_of` all call it, so each
 asks the store once. Absent bytes are `RewrittenChainError`. Bytes of another
 hash are `WrongChainError` when the record names another chain, and
 `RewrittenChainError` otherwise. A cold cache already behaved this way.
 
 **Bytes that match the head replace a cache file that differs**
-(`heal_record!`, with ADR-0040's warning). Bytes that do not match leave the
+(`write_cached_record`, with ADR-0040's `@debug` record). Bytes that do not match leave the
 file as it was, as evidence.
 
 ## Considered options

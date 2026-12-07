@@ -11,7 +11,7 @@ attachments on a locked gateway bucket (issue #90, ADR-0046) — live in
 beyond loopback, whatever the shell exports. The live configuration is a git-ignored file, `env/live.env`
 (`test/live/live.env.example` lists the variables), and **every variable of a
 selected test is required**: nothing is defaulted, nothing is taken from the
-ambient environment, and nothing in `test/live/` skips.
+ambient environment but `CHAINTABLES_LIVE_ENV`, which names another file, and nothing in `test/live/` skips.
 
 This is the test-side counterpart of ADR-0028 and ADR-0029's "the values belong
 to the deployment and live outside the repository".
@@ -35,8 +35,8 @@ themselves on from the environment.
 
 ## The decision
 
-- **Selection is the command line.** `run.sh gateway` runs the gateway test;
-  not naming a test is how it is not run. There is no `@test_skip` in
+- **Selection is the command line.** `run.sh gateway` runs the gateway test,
+  `run.sh` alone runs every live test, and `Pkg.test()` runs none. There is no `@test_skip` in
   `test/live/`, and an unset or empty variable is an error naming the variable
   and the example file — raised for the whole selection before any test starts.
 - **One naming scheme**, `CHAINTABLES_LIVE_<TEST>_<NAME>`; region is a variable
@@ -55,8 +55,8 @@ themselves on from the environment.
   resolves against the test environment the offline suite uses (`test/Project.toml`,
   a workspace member). What the two suites share is `test/fixtures/`, the live
   configuration (`test/fixtures/live.jl`) included.
-- **Amended: the Guide's runner.** `test/live/runtests.jl` is the offline suite's
-  runner template; `run.sh gateway` runs `test/live/test_gateway_workflow.jl`, and
+- **Amended: one runner.** `test/live/runtests.jl` is the offline suite's
+  ParallelTestRunner template; `run.sh gateway` runs `test/live/test_gateway_workflow.jl`, and
   each testset in it writes a chain of its own under `<prefix>/<run id>/`.
 - **A tripwire in the offline suite** (`test/test_tracked_values.jl`) scans the
   tracked tree for an account id, a function URL's host id, an Identity Center

@@ -47,7 +47,7 @@ not.** ADR-0028 said the bucket "is named once and cannot mismatch the
 gateway's"; that is true of the *store* `Chain` builds, and false of the
 *deployment*: the gateway fills the bucket of its own environment whatever
 bucket the client named. Reading the commit path settled the symptom the issue
-left unverified: `put_record!` takes `created = true` as the outcome, caches the
+left unverified: `put_record` takes `created = true` as the outcome, caches the
 record under the client's bucket and returns, so the commit **succeeded in
 silence** into a bucket nobody reads, the local copy advanced, and the record
 cache then answered for a slot the read bucket never held.
@@ -125,11 +125,14 @@ consistent, so absence is a verdict and not a race; a stat that itself fails is
 a retryable `TransportError`, and the re-issued put's `412` hands the decision
 to ADR-0010's read-back as usual.
 
+*Amended by ADR-0035 (#75)*: the check is a `GET` whose bytes must equal the
+record sent; absent or other bytes are `GatewayMismatchError`.
+
 *Amended by ADR-0046*: `put_attachment` checks a minted URL before sending a
 byte — https, the chain's bucket on its regional endpoint, the expected key, PUT — and stats
 the key after the upload; either failure is `GatewayMismatchError`.
 
-The cost is one `HEAD` per commit on a gateway bucket, accepted: the alternative
+The cost is one `GET` per commit on a gateway bucket (one `HEAD` before ADR-0035), accepted: the alternative
 is a commit that reports success and is lost. The record that landed in the
 other bucket stays there — the port has no delete (ADR-0010) — and the message
 says so. The next move is the configuration's: pair the bucket with its own
@@ -186,7 +189,7 @@ injectable, so all of it tests without AWS.
 - **Letting `region`/`gateway` keywords override the `Bucket`.** Rejected above.
 - **A read-back `GET` instead of a `HEAD`** after the gateway's `200`.
   Rejected: presence is the whole question; the bytes were hashed before they
-  left.
+  left. (*Since adopted by #75, ADR-0035*: the `GET` compares the bytes.)
 - **Reusing `WriteRefusedError` or `TransportError` for the mismatch.**
   Rejected: nothing was refused and nothing failed in transport, and ADR-0020's
   rule is that a condition with its own next move is its own type.
@@ -199,7 +202,7 @@ injectable, so all of it tests without AWS.
   with behaviour, and `Chain` gains a method. Nothing is exported, as before.
 - **ADR-0020's table gains `GatewayMismatchError`**, raised by commit and
   `create_chain`; next move: pair the bucket with its own gateway.
-- **ADR-0028 is amended**: a gateway `200` costs one `HEAD`; its "cannot
+- **ADR-0028 is amended**: a gateway `200` costs one read-back (a `GET` since ADR-0035); its "cannot
   mismatch the gateway's" is narrowed to the store; `sso_login` joins
   `sso_credentials` beside `credentials_from_env`, and the client still has no
   login code of its own.

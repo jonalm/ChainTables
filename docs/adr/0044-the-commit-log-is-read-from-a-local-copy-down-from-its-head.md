@@ -49,6 +49,6 @@ takes: no `Dates` dependency for a conversion the caller can do.
 
 ## Consequences
 
-- `cached_chain_hashes` (verify, repair!) is now a use of `walk_back`, the walk
-  with a callback that may stop it early.
+- `verify`, `repair!` and `commit_log` share one walk down from the head,
+  `read_back_from_head`, with a callback that may stop it early.
 - The **Comment** is still never acted on; `commit_log` hands it back as text.

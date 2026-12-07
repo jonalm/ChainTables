@@ -47,6 +47,8 @@ body `{"code", "message"}` (the wire contract is issue #54 §5 and the top of
    (*Amended by ADR-0039*: a rule may also pin the caller's account and role.)
 2. The key is a slot — `<prefix>/<12 digits>`, or `<12 digits>` at the bucket
    root — and never a reserved name (ADR-0011) → else `400 not_a_slot`.
+   (*Amended by #86*: the prefix must be one a client accepts — ADR-0034's
+   rule, and no `_attachments` segment — else `400 not_a_slot`.)
    (*Amended by ADR-0046*: the mint route, `POST /mint?key=&size=`, accepts
    an attachment key, which is classified before check 1 so that the policy
    is checked against its `<prefix>`; `not_a_slot` then means "neither a slot
@@ -101,8 +103,8 @@ On the client, the author is fetched **lazily at the first write** — in
 `create_chain` or `commit!`, before anything is applied, next to ADR-0016's
 refusal — never at `Chain` construction, which does no I/O (ADR-0019). It is
 memoized per access key id, so refreshed credentials for another identity fetch
-again. It reaches `client.user` through an internal `record_author(store)`,
-whose default is today's `USER` environment lookup and whose gateway method
+again. It reaches `client.user` through `record_author(store)` (public, a method a
+store type may define), whose default is `USER`, else `USERNAME`, from the environment, and whose gateway method
 returns the STS name; `ENV` is ignored on a gateway store, and no keyword for an
 explicit author name exists. This is an internal dispatch, not a fifth verb on
 the object-store port (ADR-0010).
@@ -153,7 +155,7 @@ ChainTables.Chain(bucket, prefix; gateway = function_url, region, credentials, �
 endpoint and path-style flag, so the bucket is named once and cannot mismatch
 the gateway's. **Amended by ADR-0029**: that holds for the store and not for the
 deployment — a gateway fills the bucket of its own environment whatever the
-client named — so a `200` is believed only after a stat finds the slot in the
+client named — so a `200` is believed only after a read-back finds the record in the
 bucket the chain reads, else `GatewayMismatchError`; and the bucket, region,
 gateway and profile are held as one `Bucket` value, `Chain(bucket, prefix)`. `gateway` together with `store` is an `ArgumentError` (two
 stores), as is a `region` that disagrees with the one in the function URL's
@@ -183,7 +185,9 @@ and what differs is who that person is:
 |---|---|---|
 | `"not_allowed"` | the policy has no entry for this name on this prefix, or the principal is not a user or assumed role | ask the bucket's operator to add the name to the gateway policy |
 | `"author_mismatch"` | `client.user` ≠ the caller's name | a bug, or credentials changed between the STS call and the put; report it |
-| `"forbidden"` | AWS returned 403 before the handler ran | the principal lacks `lambda:InvokeFunctionUrl` and `lambda:InvokeFunction`; ask the operator for the writer permission set |
+| `"forbidden"` | AWS returned 403 before the handler ran | an expired login, a skewed clock, or a principal lacking `lambda:InvokeFunctionUrl` and `lambda:InvokeFunction`: log in again and check the clock; if refused again, ask the operator for the writer permission set |
+| `"s3_refused"` | S3 refused one of the gateway's own calls (*added by ADR-0035*) | the gateway is deployed wrongly; report it to the bucket's operator |
+| `"no_mint_route"` | the gateway predates attachments (*added by ADR-0046*) | ask the operator to redeploy it |
 
 The other gateway statuses map onto ADR-0010's retry loop without a new rule:
 `412` is a lost race as today, `409` and `5xx` (including Lambda's own 502 and

@@ -144,7 +144,7 @@ gateway bucket uses it; a locked one adds the KMS and lock headers.
    again, which finds it present and extends the retention. A second
    `minted` is `GatewayMismatchError`, as in `touch_attachment`: the gateway
    checks another bucket than its URLs write.
-7. The client HEADs the key in the chain's bucket. Absent:
+7. The client HEADs the key in the chain's bucket. Absent, or another size:
    `GatewayMismatchError`, as for a slot (ADR-0029).
 
 **The margin** is the URL's lifetime plus one day, an allowance for the time
@@ -212,15 +212,15 @@ an absent key HEADs 404, is on the bucket.
 A plain bucket, one with no gateway, takes the PUT directly, with the checksum
 and `If-None-Match: *`; `412` is success. There is no retention to extend.
 
-The difference is internal dispatch, `upload_attachment(store, key, io)`, as for
-`record_author(store)`, together with a streaming GET to a file.
+The difference is internal dispatch, `upload_attachment(store, key, io)`,
+together with a streaming GET to a file, `fetch_object_to(store, key, path)`.
 `Testing.InMemoryObjectStore` gets both. The transport gains a streaming PUT
 from a file and a streaming GET to a file. Neither holds the body in memory or
 has a total timeout, since how long 5 GiB takes depends on the link: the
 store's `timeout` is libcurl's stall window, seconds in which no byte moves,
 after which the transfer is a `TransportError` with no status. No redirect is
 followed: S3 redirecting a bucket's request means the region or host is wrong,
-which a retry elsewhere would hide. `touch_attachment(store, key)` dispatches
+which a retry elsewhere would hide. `touch_stored_attachment(store, key)` dispatches
 the same way.
 
 ### Retention
@@ -342,9 +342,9 @@ is known only by reading the chain, which a write does not need.
 - A URL elsewhere or with no signature, minted headers missing, wrong or
   repeated, a key absent after the upload, a `412` whose second mint does not
   answer `present`, or a touch whose mint finds absent what the chain's bucket
-  holds: `GatewayMismatchError`. The message says to redeploy the gateway for
-  a URL with no signature or bad headers, else to pair the bucket with its own
-  gateway.
+  holds: `GatewayMismatchError`. The message says to pair the bucket with its
+  own gateway and, if they are paired, to redeploy the gateway; `detail` names
+  the check that failed.
 - An expired URL: `AttachmentURLExpiredError`, carrying the gateway's
   `expires`, not retried. The message gives the cause the client measured: the
   upload outlasted the URL (it gives the rate the size needs, says to put again
@@ -363,10 +363,10 @@ is known only by reading the chain, which a write does not need.
 - A damaged cache file: `AttachmentCacheError`, from a read or `verify(copy;
   full = true)`, including a cache hit whose HEAD gives another size and whose
   file does not hash to `<h>`, and a file that changed while a read hashed it.
-  A read's message says to delete the file and
-  its `.meta` and read again, not `repair!`: `repair!` covers only confirmed
-  hashes, so on a copy that never confirmed `<h>` it would change nothing and
-  the same error would come back.
+  The message says to delete the file and its `.meta` and read again, and
+  names `repair!` only for confirmed attachments: `repair!` covers only
+  confirmed hashes, so on a copy that never confirmed `<h>` it would change
+  nothing and the same error would come back.
 - `attachment` on a store that lacks the hash: `AttachmentAbsentError`, whose
   message tells a reader that only someone holding the file can put it again.
   `repair!` raises it too, once, after finishing its pass, naming every

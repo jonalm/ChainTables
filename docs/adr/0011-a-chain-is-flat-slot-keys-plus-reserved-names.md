@@ -73,7 +73,8 @@ which ADR-0010 deliberately left out of the port, and nothing in v1 wants it.
   Windows reserved device names, no trailing dot or space in any segment. The record
   cache still mirrors keys to filesystem paths, so the reason survives its author.
   Twelve-digit slots satisfy them trivially; an ISO-8601 timestamp in a key would
-  not, so a future compactor must encode periods some other way.
+  not, so a future compactor must encode periods some other way. (*Amended by
+  ADR-0034*: a prefix segment is now held to `a-z`, `0-9`, `.`, `_`, `-`.)
 - **`chain_id` is 128 random bits, rendered base32** — 26 characters, no separators,
   no case sensitivity to lose in a filesystem or a URL. It is minted at chain
   creation, fixed in slot 0, and carried in every record thereafter (ADR-0006).

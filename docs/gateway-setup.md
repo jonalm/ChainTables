@@ -235,7 +235,7 @@ key and carries a COMPLIANCE retention. Deploy the gateway with
 carries SSE-KMS with that key (bucket key on), `COMPLIANCE` retention until now + n days, a
 SHA-256 checksum of the body. Locking adds no rule about keys: a locked bucket takes a slot
 under any prefix a plain one does, and a deployment that wants a naming convention states it
-in the policy file's globs (ADR-0031). The gateway writes no tags; the retention date is
+in the policy file's globs (ADR-0031). The gateway tags no record (an attachment carries the tag its minted URL signs, ADR-0046); the retention date is
 S3's own (`GetObjectRetention`). Nobody may call `DeleteObject`: Object Lock allows one
 without a version id, which adds a delete marker, and the slot would then read as absent and
 be filled again. Break glass by editing the bucket policy. For the same reason a locked
@@ -298,7 +298,7 @@ rebuild first. A locked bucket is the exception: it is redeployed with
 `setup-locked-bucket.sh`, and `deploy.sh` refuses a bucket with Object Lock unless it is given
 both `CHAINTABLES_KMS_KEY_ARN` and `CHAINTABLES_RETENTION_DAYS`, so that a bare redeploy
 cannot strip the retention from every later put (ADR-0037). Its last step invokes the
-function once with an unauthenticated `PUT`, which must come back `403 not_allowed`: that proves the zip imports
+function twice, with an unauthenticated `PUT /` and `POST /mint`, each of which must come back `403 not_allowed`: that proves the zip imports
 in the Lambda runtime (the `cbor2` extension matches the architecture), the bundled
 `policy.json` parses, and `CHAINTABLES_BUCKET` is set. It prints the function URL, which
 writers pass to `Chain` as `gateway`.
@@ -375,7 +375,7 @@ the `AWS_*` environment that `aws-vault exec` injects.
 The `region` must agree with the one in the URL, the author is fetched from STS at the
 first write, and a record over 4 MiB fails at commit before any call is made. A gateway
 fills the bucket of its own deployment whatever bucket the client names, so the client
-checks: after the gateway's `200` it stats the slot in the bucket it reads, and a `Bucket`
+checks: after the gateway's `200` it reads the slot back from the bucket it reads, and a `Bucket`
 pairing a bucket with another bucket's gateway raises `GatewayMismatchError` at the first
 `create_chain` or `commit!` instead of committing where nobody reads. The record that was
 written stays in the gateway's bucket, for its operator to look at. The live gateway test

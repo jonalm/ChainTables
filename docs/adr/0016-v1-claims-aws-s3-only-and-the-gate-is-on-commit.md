@@ -43,7 +43,7 @@ no endpoint configured — or when the configured endpoint's host ends in
 `.amazonaws.com` or `.amazonaws.com.cn`. That admits the FIPS, dual-stack,
 GovCloud and China endpoints, which are AWS and would otherwise be refused merely
 for being spelled out. It is a suffix test on a host and not a security control:
-the config is the user's own, and a user who wants past it has the override.
+the config is the user's own, and a user who wants past it has the assumed guarantee.
 
 ## The gate is on commit
 
@@ -60,14 +60,14 @@ overwrote a slot it had not yet applied has no way to know. Verifying the chain
 proves each record consistent with its parent, and the survivor of a silent
 overwrite is exactly that.
 
-## The override, and what it asserts
+## The assumed guarantee, and what it asserts
 
-`assume_first_writer_wins = true` is a config field, set once, named for the
+`assume_first_writer_wins = true` is a `Chain` keyword, set once, named for the
 promise the user makes rather than for the rule it lifts. The commit-time message
-names four things: the endpoint, the promise ChainTables requires, the consequence
-if the store breaks it (a second record in a written slot — a rewritten chain for
-clients that applied the first, silent data loss for those that did not), and the
-field that permits it.
+(`UnsupportedStoreError`) names the endpoint, the promise ChainTables requires, and
+the keyword that makes it. The consequence if the store breaks the promise — a
+second record in a written slot: a rewritten chain for clients that applied the
+first, silent data loss for those that did not — is this ADR's, not the message's.
 
 The promise, in full, is the **minimum backend contract**, and it is the same
 contract ADR-0010's in-process fake must satisfy to be faithful:
@@ -89,7 +89,7 @@ honours the contract. Rejected. MinIO's quorum defect fires only when quorum is
 degraded, so a healthy store passes the probe and breaks the promise later —
 a pass proves the store was working, never that it is correct. The probe also
 writes objects into the user's bucket to answer a question the user has already
-answered by setting the override. False assurance is worse than none. Nothing in
+answered by setting the assumed guarantee. False assurance is worse than none. Nothing in
 the format forbids adding it later.
 
 ## Directory buckets are not claimed
@@ -109,7 +109,7 @@ stronger and more deterministic guarantee than any real store — and standing u
 MinIO locally would teach the behaviour of the one implementation whose failure
 modes this ADR exists to exclude.
 
-**Amended (Guide v1.0 Adoption 4a, 2026-11-27)**: `open` warned, once per process, that
-commits would refuse. The Guide bars `@warn` in the package: a caller can neither catch
-nor test a log line. Nothing fails at `open`, and the refusal at `commit!` and
+**Amended (julia-style v1.0 adoption 4a, 2026-11-27)**: `open` warned, once per process, that
+commits would refuse. The `julia-style` skill bars `@warn` in the package: a
+caller can neither catch nor test a log line. Nothing fails at `open`, and the refusal at `commit!` and
 `create_chain` names the endpoint and the field that lifts it, so `open` is silent.

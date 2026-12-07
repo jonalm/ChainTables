@@ -1,5 +1,10 @@
 # S3 conditional writes and `LastModified` semantics
 
+> **Historical.** Written when the package was S3SQLite on LazyFiles/rclone.
+> ChainTables now signs its own conditional `PutObject` (ADR-0010), claims AWS S3
+> only (ADR-0016) and names a commit of unknown outcome (ADR-0045); the open
+> risks of §§5–7 are settled there. The AWS findings (§§1–4) still stand.
+
 Research note for [issue #2](https://github.com/jonalm/ChainTables/issues/2) (map: #1).
 Date: 2026-09-10. Sources are primary: the AWS S3 User Guide, the S3 API Reference,
 AWS launch announcements, and MinIO's own docs and source.

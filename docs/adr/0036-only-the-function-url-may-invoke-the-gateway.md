@@ -24,8 +24,9 @@ URL.** `deploy.sh` adds the writer's `lambda:InvokeFunction` grant with
 `--invoked-via-function-url`, which conditions it on
 `lambda:InvokedViaFunctionUrl`. The writer permission set in
 `docs/gateway-setup.md` already had that condition. Re-running `deploy.sh`
-replaces the earlier unconditioned grants, because it drops every
-`chaintables-writer-*` statement before it adds the current ones.
+replaces the earlier unconditioned grants: it adds each writer's grants under
+ids named by the principal, then removes every other `chaintables-writer-*`
+statement (#87).
 
 **The handler does not try to detect a direct invocation.** The event is
 the caller's to write, so any field the handler checked could be forged too.
@@ -37,8 +38,8 @@ or `lambda:*` on the function or on `*`, such as `AdministratorAccess` and
 `PowerUserAccess`, and any resource grant an operator adds by hand. Such a
 principal can fill a slot under any listed name. In practice these are the
 account's administrators, who can already rewrite the bucket policy (ADR-0028).
-So ADR-0028's sentence that "an administrator with `s3:*` cannot fill a slot"
-holds only for an administrator who lacks unconditioned Invoke.
+So `docs/gateway-setup.md`'s claim that an administrator with `s3:*` cannot
+fill a slot holds only for an administrator who lacks unconditioned Invoke.
 
 **The live gateway test checks the negative case.** It calls Invoke directly
 with an event whose authorizer names another principal and asserts that AWS

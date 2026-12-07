@@ -35,7 +35,7 @@ A dependency is added when all of these hold:
   or more maintenance than pinning it.
 
 Stdlib packages (`Dates`, `Random`, `Base64`, …) meet the criterion trivially.
-They are listed in `Project.toml` like any other dependency and used freely.
+They are listed in `Project.toml` like any other dependency, once used, and used freely.
 
 ## What stays vendored, and why
 
@@ -69,7 +69,7 @@ Neither of these is an exception to the rule. They are the rule applied.
 
 - **ADR-0010, ADR-0022 and ADR-0024 are amended in place**: each "no
   non-stdlib dependency" line now points here.
-- **Issue #61** replaces the hand-rolled calendar math and PRNG with `Dates` and
+- **Issue #61** (open) is to replace the hand-rolled calendar math and PRNG with `Dates` and
   `Random` under this ADR.
 - **Reopened as a merit call, not decided here**: `Tables.jl` as a hard
   dependency so `TableView` is a Tables.jl source (ADR-0024 currently keeps it a

@@ -152,11 +152,11 @@ an integer as an object; raising would be better still.
 
 ## Why S3SQLite does not wait on any of this
 
-[ADR-0021](../adr/0021-values-cross-the-sqlite-boundary-through-the-c-api.md)
+ADR-0021 (since deleted; superseded by ADR-0022)
 puts every internal read and bind through `sqlite3_column_*` /
 `sqlite3_bind_*`, and it would do so even if all of the above were fixed:
 
-- [ADR-0017](../adr/0017-no-number-is-ever-rendered-to-text.md) forbids
+- ADR-0017 (since deleted) forbids
   rendering a number to text in the replay path and the fingerprint pass. Only
   dispatching on `sqlite3_column_type` ourselves guarantees that; SQLite.jl
   materializes a `String` with `sqlite3_column_text`, which is the forbidden
