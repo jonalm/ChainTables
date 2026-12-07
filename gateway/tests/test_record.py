@@ -1,4 +1,4 @@
-"""Check 3: the gateway refuses a body the Julia reader (src/cbor.jl) would refuse, so it never
+"""Check 3: the gateway refuses a body the Julia reader (src/CBOR/decode.jl) would refuse, so it never
 fills a slot with a record that no client can read. cbor2 alone accepts most of these."""
 
 import cbor2

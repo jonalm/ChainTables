@@ -1,6 +1,6 @@
 # A gateway bucket end to end, the one test only AWS can answer for ADR-0028, and the live
 # coverage of `Bucket` and `Chain(bucket, prefix)` (ADR-0029): every commit's post-200
-# HEAD passing means the bucket and the gateway really are paired. Each testset writes a
+# read-back passing means the bucket and the gateway really are paired. Each testset writes a
 # chain of its own under `<prefix>/<run id>/`, and its objects stay: the bucket's
 # operator expires `<prefix>/` objects, or keeps them.
 #

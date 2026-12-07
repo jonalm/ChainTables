@@ -13,7 +13,9 @@ amended by ADR-0023) and raises too, naming `repair!` as the confirming step.
 The client never starts a rebuild itself: it can take minutes, so it is a thing
 the user asks for.
 
-`repair!` runs **in place** (amended by ADR-0023). It replays from the cached
+`repair!` runs **in place** (amended by ADR-0023). (*Amended by ADR-0040*: a
+record the cache lacks, or holds other bytes for, is fetched from the store; then
+the confirmed attachments are repaired, ADR-0046.) It replays from the cached
 records to the head's slot in memory, encodes and hashes each table, and
 compares the list with the head's. All match: it rewrites only the files whose
 on-disk bytes did not hash to their name; the head and the pin are untouched,
@@ -65,5 +67,5 @@ and check `prev_hash`, replaying to bisect to the first mismatching slot.
 Record-hash verification folds in here rather than becoming a third entry point,
 because those records are exactly what a rebuild would consume.
 
-Error names and types are issue #16's. What is fixed here is that each of these
+Error names and types are issue #16's, now ADR-0020's. What is fixed here is that each of these
 failures is distinguishable, and that none of them resolves itself.

@@ -30,7 +30,7 @@ Tables.jl as a merit call.
 view's own vector whose `setindex!` raises
 
 > a table view's columns are read-only: every table(copy, :t) at one head
-> returns the same view (ADR-0043); copy(column) is a vector of your own
+> returns the same view; copy(column) is a vector of your own
 
 A `bytes` cell is itself a mutable `Vector{UInt8}`, so a `ReadOnlyColumn`
 copies it on each read. Changing a cell read from a view changes only that

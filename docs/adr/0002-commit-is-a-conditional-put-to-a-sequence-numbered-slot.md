@@ -1,3 +1,7 @@
+---
+status: accepted
+---
+
 # Commit is a conditional PUT to a sequence-numbered slot
 
 A transaction record is committed by a single `PutObject` carrying `If-None-Match: *`

@@ -1,7 +1,3 @@
-*STATUS* this package is under development - which means that even architectural
-decisions are subject to changes. There are no data that stored with this
-package, beyond testing data, and none of it needs backwards compatability for now.
-
 # ChainTables
 
 Several independent Julia clients agree on the content of a set of tables
@@ -14,11 +10,15 @@ slot: the first writer wins, and a lost race raises rather than retries.
 It fits read-heavy data with infrequent writes, low concurrent-write
 probability, and a total size that fits on every client.
 
-**Status: v1 is built.** The docstrings are the reference: every public name
+**Status:** format v1 is built; the package (0.4) is under development, so even
+architectural decisions may change. No data is stored with it beyond test data,
+and none needs backward compatibility yet.
+
+The docstrings are the reference: every public name
 is qualified (`ChainTables.commit!`, nothing is exported) and documented, so
 `?ChainTables.commit!` at the REPL is the surface. The design behind them is
 [`CONTEXT.md`](CONTEXT.md), the glossary, and [`docs/adr/`](docs/adr/), the
-decisions; the design map is issue #1 and the build map is issue #34.
+decisions; the design map was issue #1 and the build map issue #34 (both closed).
 
 ## The worked example
 

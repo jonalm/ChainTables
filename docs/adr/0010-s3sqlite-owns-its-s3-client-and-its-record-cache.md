@@ -48,7 +48,7 @@ failure), and that read-back answers the whole question from chain state alone:
 | --- | --- |
 | our `transaction_hash` | success — only the acknowledgement was lost |
 | a different `transaction_hash` | lost the race; raise, carrying identity only |
-| nothing | the request never landed; retry, bounded |
+| nothing | the request never landed; retry, bounded (*amended by ADR-0045*: when the retries run out on a transport failure, `commit!` raises `CommitOutcomeUnknownError` naming the record; when every attempt was a `412` and the read-back found nothing, the put raises `RewrittenChainError`, from `commit!` and `create_chain` alike) |
 
 So the transport owes the protocol only *the PUT succeeded* or *it did not*, plus
 text for the error message. The read-back is promoted from a disambiguation to
@@ -103,7 +103,7 @@ matches ADR-0006's call on the CBOR encoder.
 
 ## The record cache
 
-Keyed by bucket and key under `first(DEPOT_PATH)/chaintables/records`,
+Keyed by store namespace (ADR-0040), bucket and key under `first(DEPOT_PATH)/chaintables/records`,
 overridable per chain and by `CHAINTABLES_CACHE_DIR` (ADR-0019 fixed the
 default: depot-based is machine-wide and needs no dependency), so tests point at
 a `mktempdir()`. Fetch to a unique temp file in the destination
@@ -218,7 +218,7 @@ Two properties are load-bearing and are recorded as such:
   intact is the sharpest one, and it is now our own rule: a never-re-validated
   cache is safe only for objects whose bytes cannot change.
 
-**Amended (Guide v1.0 Adoption 4a, 2026-11-27)**: a failed request throws
+**Amended (julia-style v1.0 adoption 4a, 2026-11-27)**: a failed request throws
 `TransportError`, a `ChainTablesError` like every other error the package throws
 (ADR-0020). It has the fields `method`, `url` (the signature of a presigned URL left
 out), `status` (`nothing` when no response came: a connect failure, a timeout) and

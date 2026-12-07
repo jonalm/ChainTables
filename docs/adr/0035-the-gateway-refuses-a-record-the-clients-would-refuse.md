@@ -7,7 +7,7 @@ status: accepted
 ADR-0028's check 3 said the body "decodes, under a strict CBOR decoder, as a
 map". The gateway decoded with `cbor2.loads`, which is not strict: it takes
 duplicate map keys (the last one wins), trailing bytes, indefinite lengths,
-unsorted keys, non-shortest heads and tags. The Julia reader (`src/cbor.jl`,
+unsorted keys, non-shortest heads and tags. The Julia reader (`src/CBOR/decode.jl`,
 ADR-0006) rejects all of them. So the gateway could fill a slot with a record
 that every client then refuses to read. A slot is filled once and never
 rewritten, so one such record ends the chain for every reader. Issue #75.
@@ -55,6 +55,6 @@ four times, as before.
 
 - **Correct the ADR instead.** The issue offered this: call the decoder lenient
   and leave the gap. Rejected, because the gap is unrecoverable.
-- **A byte-level validator in Python that mirrors `src/cbor.jl`.** Exact, but a
+- **A byte-level validator in Python that mirrors `src/CBOR/decode.jl`.** Exact, but a
   second implementation of the format to keep in step with the first. The
   canonical round trip reuses an encoder already checked against the corpus.

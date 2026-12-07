@@ -29,8 +29,8 @@ S3 directly and shares its S3 client's namespace. Each
 `Testing.InMemoryObjectStore` is its own (`mem-` and 8 random hex digits). Any
 other store must define `cache_namespace` itself: there is no fallback, and a
 `Chain` over a store without one is refused with a message naming the method
-to define. It is internal dispatch, like `record_author`; the port stays four
-verbs (ADR-0010). Two stores that may hold different objects under one name no
+to define. It is a public hook a store type defines, like `record_author`, not a
+port verb: the port stays four verbs (ADR-0010). Two stores that may hold different objects under one name no
 longer share a file.
 
 **A hit is still served without asking the store, but no reader trusts it on
@@ -65,7 +65,7 @@ its own.** Only bytes the store returned vouch for a record:
   evidence. A miss is cached as the store returned it: it fills a file, it
   replaces none.
 
-**The head's own slot (`check_head_slot`) is fetched again when the cached
+**The head's own slot (now `fetch_head_slot`) is fetched again when the cached
 bytes do not hash to the head.** The head is ours, so it is the anchor.
 
 **`verify(copy; full = true)` stays local.** A record the cache lacks or holds
@@ -103,8 +103,8 @@ read-back the authority, and a cache file is not one.
   knows which bytes belong at a slot. Rejected.
 - **Raise on a damaged cache instead of replacing the file.** The cache is
   disposable (ADR-0010), and replacing a file loses nothing. The debug record
-  keeps the event findable (`JULIA_DEBUG=ChainTables`). Only `verify`, which is local by contract, raises, and
-  `verify` and `repair!` when a file changes between their two reads of it.
+  keeps the event findable (`JULIA_DEBUG=ChainTables`). Only `verify`, which is local by contract, raises
+  (amended, below).
   The chain's readers never do: they hold the hash the chain names, so the
   store's bytes can stand in.
 - **Always fetch the head's slot from the store.** ADR-0014 counts one fetch
@@ -151,11 +151,11 @@ read-back the authority, and a cache file is not one.
   addressed here.
 - Adds `RecordCacheError`, the seventeenth type (ADR-0020).
 
-**Amended (Guide v1.0 Adoption)**: the replaced file was reported with `@warn`. A
+**Amended (julia-style v1.0 adoption)**: the replaced file was reported with `@warn`. A
 caller can neither catch nor test a log line, and the package has recovered by itself
 here, so it leaves a `@debug` record instead.
 
-**Amended (Guide v1.0 Adoption 3b)**: a cache file that changed between two reads was
+**Amended (julia-style v1.0 adoption 3b)**: a cache file that changed between two reads was
 `RecordCacheError` ("run the call again"). `verify` now reads each record once, so it
 has no second read. `repair!`'s second read takes the path of every other read of a
 record the chain names: a file that no longer hashes to that name is fetched from the

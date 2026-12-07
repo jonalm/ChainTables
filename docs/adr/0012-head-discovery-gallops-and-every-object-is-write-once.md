@@ -54,6 +54,8 @@ was designed to have none. Twenty probes once at cold start is not worth that.
   direct conditional PUT on a plain bucket — so this verb is no longer the only
   write.)
 - **The record cache is safe for every object type**, not only transaction records.
+  (*Amended by ADR-0040*: safe to keep, never the chain's word; and ADR-0046 caches
+  attachments apart, in the attachment cache.)
   Its correctness rests on a key's bytes being immutable by protocol, and that now
   holds for everything ChainTables writes.
 - **A miss is never memoized.** A client polling a slot that is still empty must see

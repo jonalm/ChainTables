@@ -8,7 +8,7 @@ it fills a slot only after checking, in this order (issue #54 §5, the first fai
 2. the key is a slot, ``<prefix>/<12 digits>`` or ``<12 digits>`` at the bucket root, never
    a reserved name, with a prefix a Julia client accepts (at most 100 characters, every
    segment portable, ADR-0034), else ``400 not_a_slot``;
-3. the body is a CBOR map in the record format the Julia reader accepts (``src/cbor.jl``,
+3. the body is a CBOR map in the record format the Julia reader accepts (``src/CBOR/decode.jl``,
    ADR-0006): text keys, no tags, int64 integers, at most 64 levels deep, and the
    deterministic encoding — no duplicate or unsorted keys, no indefinite lengths, no
    non-shortest heads or floats, no trailing bytes — else ``400 not_cbor_map``. A record the
@@ -147,7 +147,7 @@ PRINCIPAL_ARN = re.compile(
 ACCOUNT_ID = re.compile(r"[0-9]{12}")
 ROLE_GLOB = re.compile(r"[A-Za-z0-9+=,.@_*-]+")
 
-# The record format's bounds (src/cbor.jl): integers are int64, nesting is at most 64 levels.
+# The record format's bounds (src/CBOR/decode.jl): integers are int64, nesting is at most 64 levels.
 INT64_MIN, INT64_MAX = -(2**63), 2**63 - 1
 MAX_DEPTH = 64
 
@@ -638,7 +638,7 @@ def request_body(event: dict) -> bytes:
 
 
 def decode_record(body: bytes):
-    """The CBOR item in `body`, refused unless the Julia reader would accept it (``src/cbor.jl``):
+    """The CBOR item in `body`, refused unless the Julia reader would accept it (``src/CBOR/decode.jl``):
     `cbor2` is lenient (it takes duplicate keys, trailing bytes, indefinite lengths, tags), so
     the item is checked against the format's domain and then re-encoded canonically, which must
     give back `body` byte for byte. `cbor2`'s canonical encoder matched the Julia encoder on the
@@ -665,7 +665,7 @@ def decode_record(body: bytes):
 
 
 def format_problem(x, depth: int) -> str | None:
-    """What puts `x` outside the record format's domain (``src/cbor.jl``), or None."""
+    """What puts `x` outside the record format's domain (``src/CBOR/decode.jl``), or None."""
     if depth > MAX_DEPTH:
         return f"nesting deeper than {MAX_DEPTH} levels"
     if x is None or isinstance(x, (bool, float, bytes)):

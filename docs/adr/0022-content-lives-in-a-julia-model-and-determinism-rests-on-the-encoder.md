@@ -93,7 +93,8 @@ changes, as its row slot. Copying a value is not computing one.
 Successor to ADR-0018's regression net; the argument carries the claim and CI
 catches the day someone breaks it. One fixed op sequence, with one literal
 `state_fingerprint` and one literal `transaction_hash` asserted identical in
-every cell. Two axes: Julia version (the compat floor and the latest release)
+every cell. Two axes: Julia version (the compat floor, 1.13; amended with the julia-style adoption,
+which dropped the latest-release cell)
 and the runners that exist (ubuntu x86-64 and aarch64, macOS x86-64 and
 aarch64, windows x86-64). The vector covers `-0.0`, an int64 at `2^63-1` and a
 non-ASCII TEXT primary key. Checking the literals in also discharges the
@@ -139,7 +140,7 @@ renamed by issue #29 with the package.
   comes from issue #28's comparator; there is nothing to exclude by name),
   ADR-0010 (SQLite.jl leaves; the transport is stdlib plus the vendored
   encoder and the vendored signer), ADR-0019 (only the AWS open-time warning
-  remains; `assume_sqlite_is_equivalent` and `PRAGMA query_only` are gone),
+  remains, since removed too; `assume_sqlite_is_equivalent` and `PRAGMA query_only` are gone),
   ADR-0001 (its note on the deleted ADR-0004; the identifier charset is issue
   #28's to re-decide).
 - **Owed to later pivot tickets**: ADR-0008 is superseded by issue #26; ADR-0009

@@ -12,14 +12,14 @@ apply the ops to the model
 write the touched tables' files          (ADR-0023; existing names skipped)
 compute the state fingerprint            (ADR-0007; free, from the file hashes)
 build the record                         (ADR-0006)
-conditional PUT to the slot              (ADR-0002)   ← rc = 0 required
+conditional PUT to the slot              (ADR-0002)   ← created, or read-back finds our record (ADR-0010)
 write the head file                      (ADR-0023)
 sweep
 ```
 
-Anything other than `rc = 0` stops before the head. The old head and its files
-are untouched, the new table files are orphans the next open sweeps, and the
-model reloads the touched tables from the old head's files. Nothing is rolled
+Anything else stops before the head. The old head and its files are untouched;
+the failed commit sweeps the new table files at once (the next open sweeps them if
+the process died), and the touched tables load again from the old head's files. Nothing is rolled
 back because nothing was committed locally.
 
 Rewritten by issue #26. The first version of this ADR wrapped the PUT inside

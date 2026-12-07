@@ -86,7 +86,8 @@ The pin is an empty file `pin`. `as_of` creates it, `unpin!` deletes it, and
 
 ## Write once, write the head last
 
-Every file is written to `<name>.tmp` in its directory and renamed into place.
+Every file is written to a `.tmp` file in its directory (the head's is
+`<name>.tmp`; a table file's has a random name) and renamed into place.
 No file is ever overwritten. The head is written after every table file it
 names, so a head file, when it exists, names files that exist and are complete.
 That is the whole crash-safety argument; there is no journal and no transaction.

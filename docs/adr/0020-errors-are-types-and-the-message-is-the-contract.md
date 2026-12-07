@@ -12,21 +12,22 @@ function to call, where there is one.
 | error | raised by | the user's next move |
 |---|---|---|
 | `StaleHeadError` | commit | sync, recompute the row set, build again |
-| `LostRaceError` | commit | the same — another client took the slot |
+| `LostRaceError` | commit, create_chain | the same — another client took the slot |
 | `WriteBuilderError` | the write builder | fix the call |
-| `PinnedCopyError` | sync, commit | `unpin!`, or use a live copy |
-| `FingerprintMismatchError` | apply, commit pre-check | `repair!(copy)` |
+| `PinnedCopyError` | sync, write_builder, commit | `unpin!`, or use a live copy |
+| `FingerprintMismatchError` | apply, commit pre-check, verify | `repair!(copy)` |
 | `DivergenceError` | repair | this machine cannot reproduce the chain |
-| `UnsupportedStoreError` | commit | use AWS, or set `assume_first_writer_wins` |
-| `RewrittenChainError` | sync, on the fetch of the head's own slot | stop; the bucket was written from outside the protocol |
-| `ChainNotFoundError` | sync | wrong bucket or prefix, **or** a truncated chain |
+| `UnsupportedStoreError` | commit, create_chain | use AWS, or set `assume_first_writer_wins` |
+| `RewrittenChainError` | sync, commit, create_chain, repair, commit_log, as_of, slot_at: any fetch whose bytes contradict what the copy applied | stop; the bucket was written from outside the protocol |
+| `ChainNotFoundError` | sync, as_of, slot_at | wrong bucket or prefix, **or** a truncated chain |
 | `NotALocalCopyError` | open | this file is not ours |
 | `LayoutVersionError` | open | a newer client wrote it; rebuild, or upgrade |
-| `WrongChainError` | open | this copy belongs to another chain |
+| `WrongChainError` | open, sync | this copy belongs to another chain |
 | `LocalCopyInconsistentError` | open, load | a damaged copy — a head not self-consistent, or a table file whose bytes do not hash to its name: `repair!(copy)`; no readable head: delete the directory and sync |
 | `MalformedRecordError` | apply | none under this format version: the committer had a bug, the chain is dead beyond that slot (ADR-0025) |
 | `WriteRefusedError` | commit, create_chain, put_attachment, touch_attachment | stop and have a person act: the bucket's operator adds the name to the gateway policy, grants the writer permission set or redeploys a gateway with no mint route (`"no_mint_route"`), or a mismatch is reported as a bug — `reason` says which (ADR-0028, ADR-0046) |
 | `GatewayMismatchError` | commit, create_chain, put_attachment, touch_attachment | the gateway fills another bucket than the one this chain reads, minted a URL outside it, or mints again after S3 refused an upload as present (412) instead of answering `present`: pair the bucket with its own gateway, as one `Bucket` (ADR-0029, ADR-0046); or it minted the headers S3 checks missing, wrong or more than once, or a URL with no signature: the bucket's operator redeploys it (`gateway/deploy.sh`, ADR-0046) |
+| `CommitOutcomeUnknownError` | commit | the put of the record began and the failure does not say whether it landed: `sync!(copy)`, then the commit happened exactly when the copy's record at `slot` has `transaction_hash`; the builder is spent (ADR-0045) |
 | `RecordCacheError` | verify (full) | the record cache, not the chain, lacks or has damaged a record: `repair!(copy)` fetches it again (ADR-0040, amended) |
 | `AttachmentChangedError` | put_attachment | the bytes sent do not hash to the attachment's key (S3's `BadDigest`): the file changed between hashing and upload; stop whatever writes it, and put it again (ADR-0046) |
 | `AttachmentURLExpiredError` | put_attachment | the URL the gateway minted expired, and the message says why: the upload outlasted it (put again over a faster link; a `capped` URL may come longer from another put), the process waited past its life before uploading, or S3 called it expired early (a clock off at the gateway or S3); nothing was stored (ADR-0046) |
@@ -36,7 +37,7 @@ function to call, where there is one.
 | `TransportError` | a request of any object store | `status` decides: no response, a `5xx`, a `409` or a `429` may pass, and `commit!` has retried it already, so run the call again later; any other status will not, so check the credentials, the bucket and its region (ADR-0010) |
 | `CredentialsExportError` | a credentials callable from `sso_credentials` | `reason` says which: log in (`aws sso login`); have an Identity Center admin assign the profile's role; or update the AWS CLI, whose output this client cannot read |
 | `LoginError` | sso_login | run the command in a terminal to see what the AWS CLI says |
-| `GatewaySessionEndingError` | put_attachment | the gateway's execution environment is too old to sign a URL (`503 session_ending`); not retried, since a retry now most likely meets the same environment: put again later, once Lambda has replaced it; nothing was stored (ADR-0046, #94) |
+| `GatewaySessionEndingError` | put_attachment, touch_attachment | the gateway's execution environment is too old to sign a URL (`503 session_ending`); not retried, since a retry now most likely meets the same environment: put again later, once Lambda has replaced it; nothing was stored (ADR-0046, #94) |
 
 ADR-0023 and ADR-0014 both close by saying each failure must be
 *distinguishable* and that the names were issue #16's. This is that list
@@ -54,10 +55,12 @@ chain's absence nor a damaged copy; `AttachmentDigestError` and
 `AttachmentCacheError` added with `attachment`, the first because bad bytes in
 the store are not a rewritten chain, the second because `RecordCacheError`'s
 evidence, a slot and a transaction hash, does not fit an attachment;
+`CommitOutcomeUnknownError` added by ADR-0045, because a failure after the put began
+leaves the outcome to be read from the chain;
 `GatewaySessionEndingError` added by #94, because its next move is to wait,
 which a retryable `TransportError` cannot say; `TransportError`,
-`CredentialsExportError` and `LoginError` added with the adoption of the Julia style
-guide v1.0, the first because it was outside this list, the other two because the
+`CredentialsExportError` and `LoginError` added with the adoption of the julia-style
+skill (v1.0), the first because it was outside this list, the other two because the
 credentials of a profile were an `ErrorException`).
 
 ## Why types at all, when the message is the target
@@ -75,8 +78,10 @@ The four `open`-time failures are kept apart rather than folded into one
 `LayoutVersionError` is recovered by rebuilding, `WrongChainError` means the
 wrong file was opened, and those are different actions.
 
-**There is no `isrecoverable` predicate.** Nothing in this design retries
-automatically — ADR-0002 raises on a lost race and never re-runs a builder — so
+**There is no `isrecoverable` predicate.** Nothing in this design retries a
+builder or a lost race — ADR-0002 raises on a lost race and never re-runs a
+builder; only a retryable `TransportError` is retried, inside one request
+(ADR-0010) — so
 the type is the whole signal, and a predicate would only invite a retry loop
 around the one thing that must not have one.
 
@@ -93,8 +98,8 @@ Three parts, in order:
 3. **The next move**, naming the function: `repair!(copy)`, `unpin!(copy)`,
    `sync!(copy)`, or the field to set.
 
-**How the message is built** (amended 2026-11-25, with the adoption of the Julia style
-guide v1.0). `showerror` builds the message from the exception: a summary of what
+**How the message is built** (amended 2026-11-25, with the adoption of the julia-style
+skill (v1.0)). `showerror` builds the message from the exception: a summary of what
 happened, fixed per type; `detail`, the text that no field holds, when there is any;
 one line per evidence field that is set; and the next move. Where the next move
 depends on the case, `showerror` looks it up by the type's `reason` field. No type
