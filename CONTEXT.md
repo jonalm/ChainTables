@@ -208,9 +208,10 @@ The one file in a local copy that says which transaction record the content is
 the result of, and which table file holds each table. Named by slot, written once,
 and written after every table file it names, so that a head that exists names
 files that are complete. Everything a client keeps for itself lives here.
-Its `format_version`, `chain_id`, `slot`, `transaction_hash` and
-`state_fingerprint` copy values from the chain; its `layout_version`, like the
-sweep and the pin, is local layout, which another implementation does not share.
+Its `chain_id`, `slot`, `transaction_hash` and `state_fingerprint` copy values
+from the chain; its `format_version` is the format version of the client that
+wrote the head; its `layout_version`, like the sweep and the pin, is local
+layout, which another implementation does not share.
 _Avoid_: manifest, index, metadata file, catalog, reserved table
 _See_: [ADR-0023](docs/adr/0023-the-local-copy-is-hash-named-table-files-and-a-slot-named-head.md)
 
