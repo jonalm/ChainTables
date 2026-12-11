@@ -132,7 +132,6 @@ const OTHER_LAYOUTS = [
 
 const FOREIGN_FILES = [
     (name = "another program's file", bytes = Vector{UInt8}("SQLite format 3\0")),
-    (name = "an empty file", bytes = UInt8[]),
     (name = "a separator with no version", bytes = Vector{UInt8}("chaintables/v/head")),
     (name = "a separator that ends early", bytes = Vector{UInt8}("chaintables/v12")),
 ]
@@ -223,13 +222,75 @@ end
     @testset "$(case.name)" for case in FOREIGN_FILES
         with_damaged_head(Returns(case.bytes)) do dir
             err = @test_throws(
-                NotALocalCopyError, "ChainTables did not write the head file.",
+                NotALocalCopyError, "ChainTables did not write `file`.",
                 ChainTables.open(NoChain(), dir)
             )
             @test err.value.reason === :foreign_head
             @test err.value.path == dir
             @test err.value.file == "heads/000000000001"
         end
+    end
+end
+
+# Each case is a head file that a crash cut off inside its separator.
+const CUT_OFF_HEADS = [
+    (name = "an empty file", bytes = UInt8[]),
+    (name = "a separator cut off", bytes = Vector{UInt8}("chaintables/v1/he")),
+]
+
+@testset "open refuses a copy whose only head file is cut off" begin
+    @testset "$(case.name)" for case in CUT_OFF_HEADS
+        with_damaged_head(Returns(case.bytes)) do dir
+            err = @test_throws(
+                LocalCopyInconsistentError,
+                "heads/000000000001 ends after $(length(case.bytes)) bytes, inside its " *
+                    "separator",
+                ChainTables.open(NoChain(), dir)
+            )
+            @test err.value.reason === :no_usable_head
+        end
+    end
+end
+
+@testset "open chooses the lower head when the higher is cut off" begin
+    @testset "$(case.name)" for case in CUT_OFF_HEADS
+        with_two_heads() do dir, only_in_2
+            write(head_file_path(dir, 2), case.bytes)
+            local_copy = ChainTables.open(NoChain(), dir)
+            @test head(local_copy).slot == 1
+            @test head_names(dir) == ["000000000001"]
+            close(local_copy)
+        end
+    end
+end
+
+@testset "open refuses a foreign head file below its own head" begin
+    with_two_heads() do dir, only_in_2
+        write(head_file_path(dir, 1), "SQLite format 3\0")
+        err = @test_throws NotALocalCopyError ChainTables.open(NoChain(), dir)
+        @test err.value.reason === :foreign_head
+        @test err.value.file == "heads/000000000001"
+        @test head_names(dir) == ["000000000001", "000000000002"]
+        @test only_in_2 in table_names(dir)
+    end
+end
+
+@testset "open refuses another layout's head file below its own head" begin
+    with_two_heads() do dir, only_in_2
+        file = head_file_path(dir, 1)
+        write(file, vcat(codeunits("chaintables/v2/head"), read(file)[20:end]))
+        err = @test_throws LayoutVersionError ChainTables.open(NoChain(), dir)
+        @test err.value.file == "heads/000000000001"
+        @test head_names(dir) == ["000000000001", "000000000002"]
+    end
+end
+
+@testset "open refuses a directory named like a head" begin
+    with_damaged_head(identity) do dir
+        mkdir(head_file_path(dir, 0))
+        err = @test_throws NotALocalCopyError ChainTables.open(NoChain(), dir)
+        @test err.value.reason === :foreign_head
+        @test err.value.file == "heads/000000000000"
     end
 end
 

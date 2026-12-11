@@ -105,11 +105,23 @@ end
         close(two_checkpoints!(ChainTables.open(NoChain(), dir)))
         named = table_names(dir)
         touch(joinpath(dir, "tables", "0"^64))
-        touch(joinpath(dir, "tables", "abc.tmp"))
+        touch(joinpath(dir, "tables", "0123456789abcdef.tmp"))
         touch(joinpath(dir, "heads", "000000000099.tmp"))
         close(ChainTables.open(NoChain(), dir))
         @test table_names(dir) == named
         @test head_names(dir) == ["000000000001"]
+    end
+end
+
+@testset "open leaves a .tmp that ChainTables did not name" begin
+    mktempdir() do dir
+        close(two_checkpoints!(ChainTables.open(NoChain(), dir)))
+        named = table_names(dir)
+        touch(joinpath(dir, "tables", "abc.tmp"))
+        touch(joinpath(dir, "heads", "other.tmp"))
+        close(ChainTables.open(NoChain(), dir))
+        @test table_names(dir) == sort([named; "abc.tmp"])
+        @test head_names(dir) == ["000000000001", "other.tmp"]
     end
 end
 
@@ -119,6 +131,35 @@ end
         mkdir(joinpath(dir, "tables"))
         touch(joinpath(dir, "tables", "0"^64))
         close(ChainTables.open(NoChain(), dir))
+        @test table_names(dir) == String[]
+    end
+end
+
+@testset "open refuses a copy whose heads are another implementation's" begin
+    mktempdir() do dir
+        mkdir(joinpath(dir, "heads"))
+        mkdir(joinpath(dir, "tables"))
+        write(joinpath(dir, "heads", "000000000005.head"), "not ours")
+        touch(joinpath(dir, "tables", "0"^64))
+        err = @test_throws(
+            NotALocalCopyError, "ChainTables did not write `file`.",
+            ChainTables.open(NoChain(), dir)
+        )
+        @test err.value.reason === :foreign_head
+        @test err.value.file == "heads/000000000005.head"
+        @test table_names(dir) == ["0"^64]
+    end
+end
+
+@testset "open sweeps a copy with no head and only its own leftovers in heads" begin
+    mktempdir() do dir
+        mkdir(joinpath(dir, "heads"))
+        mkdir(joinpath(dir, "tables"))
+        touch(joinpath(dir, "heads", "000000000001.tmp"))
+        touch(joinpath(dir, "heads", ".DS_Store"))
+        touch(joinpath(dir, "tables", "0"^64))
+        close(ChainTables.open(NoChain(), dir))
+        @test head_names(dir) == [".DS_Store"]
         @test table_names(dir) == String[]
     end
 end

@@ -363,7 +363,7 @@ end
     with_touched_copy() do local_copy
         dir = local_copy.path
         touch(joinpath(dir, "tables", "0"^64))
-        touch(joinpath(dir, "tables", "abc.tmp"))
+        touch(joinpath(dir, "tables", "0123456789abcdef.tmp"))
         touch(joinpath(dir, "heads", "000000000099.tmp"))
         checkpoint_at!(local_copy, 2)
         @test head_names(dir) == ["000000000002"]

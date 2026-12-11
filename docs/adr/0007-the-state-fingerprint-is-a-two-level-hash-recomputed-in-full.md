@@ -149,8 +149,8 @@ also mismatches proves it.
 - **A client's own state lives in the head file** (ADR-0023), outside the
   fingerprint by construction: the fingerprint is over the head's `tables` list,
   not over the head.
-- **A foreign table cannot exist.** The head names every table file, and a file
-  the head does not name is swept.
+- **A table file the head does not name does not last.** The head names every
+  table file, and a file the head does not name is swept.
 - Named tests: an empty table contributes its shape and no rows; `-0.0` (already
   required by ADR-0006); a `float64` key holding both `-0.0` and `0.0`, and NaN
   as one key, under ADR-0025's typed key order (this ADR first noted the

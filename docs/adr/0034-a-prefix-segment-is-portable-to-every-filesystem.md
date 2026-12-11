@@ -78,6 +78,15 @@ the price of one rule everywhere.
 An allowlist is used, not a denylist, so that a platform quirk we have not
 listed cannot slip through.
 
+## The rule is part of the format
+
+The 100-character cap and the segment alphabet were derived from this client's
+cache path budget, but they now bind every client of the format, whatever its
+own path budget. A client with a laxer rule could create a chain that other
+clients refuse to open and the gateway refuses to write (ADR-0028,
+`not_a_slot`). The 259-unit check on the longest cache path stays local: it
+depends on where this client keeps its cache, not on the chain.
+
 ## Considered options
 
 - **Refuse only the problem characters on Windows.** Rejected: a chain created

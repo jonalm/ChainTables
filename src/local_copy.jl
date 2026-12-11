@@ -1,4 +1,6 @@
 const TABLE_NAME = r"\A[0-9a-f]{64}\z"
+const HEAD_TMP_NAME = r"\A[0-9]{12}\.tmp\z"
+const TABLE_TMP_NAME = r"\A[0-9a-f]{16}\.tmp\z"
 
 """
     LocalCopy
@@ -41,7 +43,7 @@ Open the local copy at `path` for `chain` and return the `LocalCopy`.
 No network I/O, no replay, and nothing is hashed. An absent or empty directory becomes
 a fresh copy with no head. With head files present, `open` chooses the highest one that
 agrees with itself and whose table files all exist. Then it deletes every other head
-file, every table file that the head does not name and every `.tmp` file.
+file, every table file that the head does not name and every `.tmp` file it wrote.
 
 Throws `NotALocalCopyError` for a path that is not a local copy, `LayoutVersionError`
 for a copy that another version of ChainTables wrote, `WrongChainError` for a copy
@@ -181,6 +183,11 @@ is_empty_or_absent(path) = !isdir(path) || isempty(readdir(path))
 # through to the next lower head, and the crash window leaves at most two.
 function read_highest_usable_head(path, expected)
     names = sort!(filter(contains(HEAD_NAME), readdir(heads_dir(path))); rev = true)
+    if isempty(names)
+        check_no_foreign_head(path)
+        return nothing
+    end
+    foreach(name -> check_head_owner(path, name), names)
     faults = String[]
     for name in names
         try
@@ -190,18 +197,52 @@ function read_highest_usable_head(path, expected)
         catch e
             e isa HeadRejected || rethrow()
             file = "heads/$name"
-            e.kind === :not_ours &&
-                throw(NotALocalCopyError(; path, file, reason = :foreign_head))
-            detail = "the head file $(e.detail)"
-            e.kind === :layout && throw(LayoutVersionError(; path, file, detail))
+            throw_unless_damaged(path, file, e)
             push!(faults, "$file $(e.detail)")
         end
     end
-    isempty(names) && return nothing
     file = "heads/$(first(names))"
     detail = join(faults, "; ")
     throw(LocalCopyInconsistentError(; path, file, reason = :no_usable_head, detail))
 end
+
+# Every head-named file's separator is checked before a head is chosen, whatever its
+# slot, so that the sweep never deletes another implementation's head or one of another
+# layout (ADR-0023).
+function check_head_owner(path, name)
+    file = "heads/$name"
+    head_path = joinpath(heads_dir(path), name)
+    isfile(head_path) || throw(NotALocalCopyError(; path, file, reason = :foreign_head))
+    try
+        check_separator(read(head_path))
+    catch e
+        e isa HeadRejected || rethrow()
+        throw_unless_damaged(path, file, e)
+    end
+    return nothing
+end
+
+function throw_unless_damaged(path, file, rejected::HeadRejected)
+    rejected.kind === :not_ours &&
+        throw(NotALocalCopyError(; path, file, reason = :foreign_head))
+    rejected.kind === :layout && throw(
+        LayoutVersionError(; path, file, detail = "the head file $(rejected.detail)")
+    )
+    return nothing
+end
+
+# With no head of ours, an entry in `heads/` other than our own `.tmp` or a dotfile (such
+# as Finder's `.DS_Store`) is another implementation's head: refuse before the sweep
+# deletes its table files (ADR-0023).
+function check_no_foreign_head(path)
+    entries = readdir(heads_dir(path))
+    foreign = findfirst(is_foreign_head_entry, entries)
+    foreign === nothing && return nothing
+    file = "heads/$(entries[foreign])"
+    throw(NotALocalCopyError(; path, file, reason = :foreign_head))
+end
+
+is_foreign_head_entry(name) = !(startswith(name, ".") || contains(name, HEAD_TMP_NAME))
 
 function read_usable_head(path, name, expected)
     head_file = decode_head(read(joinpath(heads_dir(path), name)))
@@ -228,13 +269,14 @@ function names_missing_file(entry)
 end
 
 # Deletes every head file but the copy's, every table file that its head does not name,
-# and every `.tmp`. Everything deleted is derived (ADR-0023).
+# and every `.tmp` of ours. Everything deleted is derived (ADR-0023).
 function sweep_orphans(local_copy::LocalCopy)
     path = local_copy.path
     kept_tables = map(bytes2hex, collect(values(local_copy.tables)))
+    kept_heads = kept_head_names(local_copy.head)
     orphans = vcat(
-        read_orphans(heads_dir(path), HEAD_NAME, kept_head_names(local_copy.head)),
-        read_orphans(tables_dir(path), TABLE_NAME, kept_tables),
+        read_orphans(heads_dir(path), HEAD_NAME, HEAD_TMP_NAME, kept_heads),
+        read_orphans(tables_dir(path), TABLE_NAME, TABLE_TMP_NAME, kept_tables),
     )
     foreach(file -> rm(file; force = true), orphans)
     return nothing
@@ -243,12 +285,15 @@ end
 kept_head_names(::Nothing) = String[]
 kept_head_names(head_file::Head) = [head_filename(head_file.slot)]
 
-function read_orphans(dir, pattern, kept)
-    return [joinpath(dir, file) for file in readdir(dir) if is_orphan(file, pattern, kept)]
+function read_orphans(dir, pattern, tmp_pattern, kept)
+    return [
+        joinpath(dir, file) for file in readdir(dir)
+            if is_orphan(file, pattern, tmp_pattern, kept)
+    ]
 end
 
-function is_orphan(file, pattern, kept)
-    return endswith(file, ".tmp") || (occursin(pattern, file) && file ∉ kept)
+function is_orphan(file, pattern, tmp_pattern, kept)
+    return occursin(tmp_pattern, file) || (occursin(pattern, file) && file ∉ kept)
 end
 
 function check_open(local_copy::LocalCopy)
