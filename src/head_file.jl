@@ -182,9 +182,14 @@ function head_wire(bytes)
 end
 
 # The separator of another layout version is told apart from a file that is not a head
-# file at all: the two call for different next moves.
+# file at all: the two call for different next moves. A file cut off inside the separator,
+# empty included, is a head of ours that a crash left unwritten (#116).
 function check_separator(bytes)
-    has_bytes_at(bytes, 1, codeunits(HEAD_SEPARATOR)) && return nothing
+    separator = codeunits(HEAD_SEPARATOR)
+    has_bytes_at(bytes, 1, separator) && return nothing
+    has_bytes_at(separator, 1, bytes) && throw(
+        HeadRejected(:damaged, "ends after $(length(bytes)) bytes, inside its separator")
+    )
     other = other_layout_separator(bytes)
     other === nothing &&
         throw(HeadRejected(:not_ours, "is not a ChainTables head file"))

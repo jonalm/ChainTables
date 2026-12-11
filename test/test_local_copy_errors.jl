@@ -14,7 +14,8 @@ const NOT_A_LOCAL_COPY_NEXT_MOVES = [
     ),
     (
         reason = :foreign_head,
-        next_move = "ChainTables did not write the head file. Open a different path.",
+        next_move = "ChainTables did not write `file`. Open a different path, or " *
+            "delete `file` if it is not another program's local copy.",
     ),
     (reason = :unknown_to_this_client, next_move = "Open a different path."),
     (reason = nothing, next_move = "Open a different path."),
@@ -46,7 +47,8 @@ const DAMAGED_COPY_NEXT_MOVES = [
         "  path = /lab/copy\n" *
         "  file = heads/000000000003\n" *
         "  reason = foreign_head\n" *
-        "ChainTables did not write the head file. Open a different path."
+        "ChainTables did not write `file`. Open a different path, or delete `file` if " *
+        "it is not another program's local copy."
 end
 
 @testset "NotALocalCopyError takes its next move from the reason" begin
