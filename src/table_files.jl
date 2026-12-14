@@ -233,21 +233,22 @@ stays_at(head_file::Head) = "at slot $(head_file.slot), its last checkpoint"
 function write_synced(path, bytes)
     Base.open(path, "w") do io
         write(io, bytes)
-        fsync(io)
+        sync_to_disk(io, path)
     end
     return nothing
 end
 
-# Windows cannot open a directory as a file; NTFS journals the rename itself.
+# Windows cannot open a directory as a file. NTFS and ReFS journal the rename itself;
+# FAT and exFAT do not, and are not covered.
 function sync_directory(dir)
     Sys.iswindows() && return nothing
-    Base.open(fsync, dir, "r")
+    Base.open(io -> sync_to_disk(io, dir), dir, "r")
     return nothing
 end
 
 # Base has no `fsync`. On macOS plain `fsync` leaves the bytes in the drive's cache, and
 # `F_FULLFSYNC` (51) flushes it.
-function fsync(io::IOStream)
+function sync_to_disk(io::IOStream, path)
     flush(io)
     status = @static if Sys.iswindows()
         @ccall _commit(fd(io)::RawFD)::Cint
@@ -256,6 +257,6 @@ function fsync(io::IOStream)
     else
         @ccall fsync(fd(io)::RawFD)::Cint
     end
-    systemerror("fsync of $(io.name)", status != 0)
+    systemerror("sync to disk of $path", status != 0)
     return nothing
 end
