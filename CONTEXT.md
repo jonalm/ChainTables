@@ -223,9 +223,11 @@ _Avoid_: flush, save, snapshot, commit (that is adding a record to the chain)
 _See_: [ADR-0013](docs/adr/0013-apply-is-per-record-in-memory-and-checkpoints-are-amortized.md)
 
 **Local commit point**:
-The rename of a new head file into place, after which the local copy is at the new
-head. It follows a commit and ends a checkpoint; before it, the copy is still at its
-old head. It is not itself a commit: the chain does not see it.
+The rename of a new head file into place, followed by a successful sync of `heads/`
+(skipped on Windows), after which the local copy is at the new head. If that sync
+fails, the rollback sweeps the renamed head and the copy stays at its old head. It
+follows a commit and ends a checkpoint; before it, the copy is still at its old head.
+It is not itself a commit: the chain does not see it.
 _See_: [ADR-0023](docs/adr/0023-the-local-copy-is-hash-named-table-files-and-a-slot-named-head.md), [ADR-0009](docs/adr/0009-the-head-file-is-written-after-the-conditional-put.md)
 
 **Damaged copy**:

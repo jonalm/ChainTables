@@ -100,6 +100,13 @@ or missing. `open` catches a missing file; an empty or cut-off one is caught
 only when its table is loaded, by the hash check. Until #119, recover by
 deleting the directory and syncing a fresh local copy.
 
+**Some volumes cannot hold a local copy yet.** A failed sync throws a raw
+`SystemError` from `write_head!`, and no fallback exists (#119). On macOS
+`F_FULLFSYNC` fails on SMB, macFUSE and VM shares; on Linux syncing a directory
+can fail with `EINVAL` on some SMB and FUSE mounts. There every head write
+throws: a `commit!` reports `CommitOutcomeUnknownError` and every later
+`sync!` throws at the same point, so the copy never moves up.
+
 **Commit** (amends ADR-0009): apply to the model → write the touched tables'
 files (a name that already exists is skipped) → fingerprint over the new
 `[name, hash]` list, free → build the record → conditional PUT → write the head
@@ -107,8 +114,10 @@ files (a name that already exists is skipped) → fingerprint over the new
 intact and some orphan table files, which the next open sweeps; the model
 reloads the touched tables from the head's files. A crash after the PUT and
 before the head is ADR-0014's orphan: the next `sync!` fetches our own record
-and applies it, finding its table files already present. The head rename is the
-local commit point.
+and applies it, finding its table files already present. The head rename,
+followed by a successful sync of `heads/` (skipped on Windows), is the local
+commit point. If that sync fails, the rollback of `sync!` or `commit!` sweeps
+the renamed head and its table files, and the copy stays at its old head.
 
 **Sweep**, at open after the head is chosen and after every head write: delete
 every head but the chosen one, every table file the chosen head does not name,
