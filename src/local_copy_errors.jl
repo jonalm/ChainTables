@@ -15,10 +15,11 @@ Thrown when `open` is given a path that is not a local copy.
 
 `reason` is `:not_a_directory` for a file, `:no_layout` for a directory that is not
 empty and has no `heads/` and `tables/`, and `:foreign_head` for an entry in `heads/`
-that ChainTables did not write: a head-named file at any slot that does not begin with
-its separator, a head-named file when every one is cut off inside the separator, or,
-with no head-named file, any entry but its own `.tmp` files and dotfiles. `file` is that
-entry, relative to `path`.
+that ChainTables did not write: a head-named entry at any slot that is not a file or
+does not begin with a `chaintables/v<digits>/head` separator, a head-named file when
+every one is cut off inside the separator, or, with no head-named file, any entry but
+its own `.tmp` files and dotfiles. `file` is that entry, relative to `path`. A head that
+begins with another layout's separator is a `LayoutVersionError` instead.
 """
 Base.@kwdef struct NotALocalCopyError <: ChainTablesError
     path::Union{Nothing, String} = nothing

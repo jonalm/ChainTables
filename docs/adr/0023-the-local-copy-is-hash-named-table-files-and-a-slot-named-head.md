@@ -112,10 +112,12 @@ verb.
 
 **Choosing the head at open**: the highest head that is self-consistent and
 whose named files all exist; failing that, the next lower one if present (the
-crash window leaves at most two); failing that, a hard error. A head file cut
-off inside its magic, empty included, is not self-consistent: the rename can
-reach the disk before the bytes do. Such a file counts as a damaged head only
-beside a head whose magic is whole; alone, it proves nothing about who wrote it.
+crash window leaves at most two); failing that, a hard error. A head's bytes are synced
+to disk before its rename, and `heads/` after it, before the sweep deletes the
+lower head; so a crash leaves the new head whole or the old one in place. A
+head file cut off inside its magic, empty included, is not self-consistent, and
+counts as a damaged head only beside a head whose magic is whole; alone, it
+proves nothing about who wrote it.
 
 ## What `open` verifies, and the memory model
 

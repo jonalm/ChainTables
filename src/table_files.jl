@@ -44,12 +44,15 @@ end
 # The local commit point (ADR-0009, ADR-0023): the head file is written after every
 # table file it names, to a `.tmp` that is then renamed. The slot moves up and the chain
 # id stays. Afterwards every table in `content` is a loaded table of the new head.
+# The bytes reach the disk before the rename, and the rename before the sweep deletes
+# the lower head, so a crash never leaves a cut-off head as the only one.
 function write_head!(local_copy::LocalCopy, head_file::Head)
     check_open(local_copy)
     check_advance(local_copy, head_file.chain_id, head_file.slot)
     target = head_path(local_copy, head_file.slot)
-    write(target * ".tmp", encode_head(head_file))
+    write_synced(target * ".tmp", encode_head(head_file))
     mv(target * ".tmp", target; force = true)
+    sync_directory(dirname(target))
     local_copy.head = head_file
     local_copy.tables = table_hashes(head_file)
     local_copy.loaded = Set(keys(local_copy.content))
@@ -225,3 +228,33 @@ end
 
 stays_at(::Nothing) = "with no head"
 stays_at(head_file::Head) = "at slot $(head_file.slot), its last checkpoint"
+
+function write_synced(path, bytes)
+    Base.open(path, "w") do io
+        write(io, bytes)
+        fsync(io)
+    end
+    return nothing
+end
+
+# Windows cannot open a directory as a file; NTFS journals the rename itself.
+function sync_directory(dir)
+    Sys.iswindows() && return nothing
+    Base.open(fsync, dir, "r")
+    return nothing
+end
+
+# Base has no `fsync`. On macOS plain `fsync` leaves the bytes in the drive's cache, and
+# `F_FULLFSYNC` (51) flushes it.
+function fsync(io::IOStream)
+    flush(io)
+    status = @static if Sys.iswindows()
+        @ccall _commit(fd(io)::RawFD)::Cint
+    elseif Sys.isapple()
+        @ccall fcntl(fd(io)::RawFD, 51::Cint)::Cint
+    else
+        @ccall fsync(fd(io)::RawFD)::Cint
+    end
+    systemerror("fsync of $(io.name)", status != 0)
+    return nothing
+end
