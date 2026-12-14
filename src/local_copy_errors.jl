@@ -2,7 +2,8 @@ const NOT_A_LOCAL_COPY_NEXT_MOVES = Dict(
     :not_a_directory => "The path is a file. Open a directory path.",
     :no_layout => "The directory is not empty and has no `heads/` and `tables/`. Open " *
         "a different path, or empty this directory if it is disposable.",
-    :foreign_head => "ChainTables did not write the head file. Open a different path.",
+    :foreign_head => "ChainTables did not write `file`. Open a different path, or " *
+        "delete `file` if it is not another program's local copy.",
 )
 
 const NOT_A_LOCAL_COPY_NEXT_MOVE = "Open a different path."
@@ -13,8 +14,12 @@ const NOT_A_LOCAL_COPY_NEXT_MOVE = "Open a different path."
 Thrown when `open` is given a path that is not a local copy.
 
 `reason` is `:not_a_directory` for a file, `:no_layout` for a directory that is not
-empty and has no `heads/` and `tables/`, and `:foreign_head` for a head file that
-ChainTables did not write. `file` is that head file, relative to `path`.
+empty and has no `heads/` and `tables/`, and `:foreign_head` for an entry in `heads/`
+that ChainTables did not write: a head-named entry at any slot that is not a file or
+does not begin with a `chaintables/v<digits>/head` separator, a head-named file when
+every one is cut off inside the separator, or, with no head-named file, any entry but
+its own `.tmp` files and dotfiles. `file` is that entry, relative to `path`. A head that
+begins with another layout's separator is a `LayoutVersionError` instead.
 """
 Base.@kwdef struct NotALocalCopyError <: ChainTablesError
     path::Union{Nothing, String} = nothing

@@ -88,9 +88,24 @@ The pin is an empty file `pin`. `as_of` creates it, `unpin!` deletes it, and
 
 Every file is written to a `.tmp` file in its directory (the head's is
 `<name>.tmp`; a table file's has a random name) and renamed into place.
-No file is ever overwritten. The head is written after every table file it
-names, so a head file, when it exists, names files that exist and are complete.
-That is the whole crash-safety argument; there is no journal and no transaction.
+No file is ever overwritten. The head's rename either succeeds or throws; it
+never falls back to a delete or a copy. The head is written after every table
+file it names, so after a crash of the process a head file names files that
+exist and are complete. There is no journal and no transaction.
+
+**A power loss is not yet covered.** Table files are not synced to disk (#119),
+so the OS may write a head, which is synced, before the table files it names.
+After a power loss a durable head can name a table file that is empty, cut off
+or missing. `open` catches a missing file; an empty or cut-off one is caught
+only when its table is loaded, by the hash check. Until #119, recover by
+deleting the directory and syncing a fresh local copy.
+
+**Some volumes cannot hold a local copy yet.** A failed sync throws a raw
+`SystemError` from `write_head!`, and no fallback exists (#119). On macOS
+`F_FULLFSYNC` fails on SMB, macFUSE and VM shares; on Linux syncing a directory
+can fail with `EINVAL` on some SMB and FUSE mounts. There every head write
+throws: a `commit!` reports `CommitOutcomeUnknownError` and every later
+`sync!` throws at the same point, so the copy never moves up.
 
 **Commit** (amends ADR-0009): apply to the model → write the touched tables'
 files (a name that already exists is skipped) → fingerprint over the new
@@ -99,18 +114,29 @@ files (a name that already exists is skipped) → fingerprint over the new
 intact and some orphan table files, which the next open sweeps; the model
 reloads the touched tables from the head's files. A crash after the PUT and
 before the head is ADR-0014's orphan: the next `sync!` fetches our own record
-and applies it, finding its table files already present. The head rename is the
-local commit point.
+and applies it, finding its table files already present. The head rename,
+followed by a successful sync of `heads/` (skipped on Windows), is the local
+commit point. If that sync fails, the rollback of `sync!` or `commit!` sweeps
+the renamed head and its table files, and the copy stays at its old head.
 
 **Sweep**, at open after the head is chosen and after every head write: delete
 every head but the chosen one, every table file the chosen head does not name,
-and every `.tmp`. Silent — everything deleted is derived. Deleting *local* files
-is fine; ADR-0012 forbids deletion of bucket objects only, and the object-store
-port still has no delete verb.
+and every `.tmp` of the implementation's own naming (`<slot>.tmp` in `heads/`, a
+random 16-hex-digit name in `tables/`). Any other name is left alone. Silent —
+everything deleted is derived. Deleting *local* files is fine; ADR-0012 forbids
+deletion of bucket objects only, and the object-store port still has no delete
+verb.
 
 **Choosing the head at open**: the highest head that is self-consistent and
 whose named files all exist; failing that, the next lower one if present (the
-crash window leaves at most two); failing that, a hard error.
+crash window leaves at most two); failing that, a hard error. A head's bytes are synced
+to disk before its rename, and `heads/` after it, before the sweep deletes the
+lower head; so a power loss leaves the new head whole or the old one in place.
+This covers the head file only: the new head's table files may not have reached
+the disk (above, #119). A
+head file cut off inside its magic, empty included, is not self-consistent, and
+counts as a damaged head only beside a head whose magic is whole; alone, it
+proves nothing about who wrote it.
 
 ## What `open` verifies, and the memory model
 
@@ -185,6 +211,46 @@ is bound, and its `chain_id` is checked against the chain being opened; a
 non-empty directory without `heads/` and `tables/` is *not a local copy*, a hard
 error. Genesis through `create_chain` (ADR-0019) writes slot 0's head, whose
 `tables` list may be empty.
+
+## A local copy is not portable between implementations
+
+The format is the records and the state fingerprint; the local copy is not part
+of it. Two implementations of the format agree on every record and every
+fingerprint, and neither reads the other's local copies. Each owns its layout,
+and the head file's magic marks ownership: this implementation's is
+`chaintables/v<layout_version>/head`, and another implementation gives its heads
+a magic of its own, which does not begin with `chaintables/v`. Before it
+chooses a head, an implementation reads the start of every head-named file,
+whatever its slot, and refuses the directory if one does not begin with a
+magic of its family, rather than guessing at it and before its sweep deletes anything; the
+user syncs a fresh copy, which replays from the record cache. The rule does not
+depend on which heads exist or on their order. With no head-named file, any
+entry in `heads/` but its own `.tmp` files and dotfiles is refused, since it may
+be another implementation's head. Beside a head-named file, other names in
+`heads/` (an operating system's `Thumbs.db`, say) are left alone. `tables/` and
+the directory's root cannot mark ownership: a crash before a copy's first head
+leaves table files and no head, which is still the implementation's own, fresh
+copy. The check runs at open only; two programs writing one directory at once
+are ruled out by one process per copy (ADR-0019), not by it.
+
+The three refusals at open, stated for any implementation:
+
+- **Not a local copy** (`NotALocalCopyError`): the path is a file
+  (`not_a_directory`), a non-empty directory without the implementation's layout
+  (`no_layout`), or a `heads/` holding an entry the implementation did not write
+  (`foreign_head`): a head-named entry, at any slot, that is not a file or does
+  not begin with a magic of its family, or, with no head-named file, any entry but its own
+  `.tmp` files and dotfiles, or head-named files that are all strict prefixes
+  of its magic, empty included. Beside a head whose magic is whole, such a
+  prefix is its own damaged head, not a foreign one. Nothing here is proven
+  this implementation's.
+- **Layout version** (`LayoutVersionError`): a head is the implementation's own,
+  but under another layout version — a magic of its family with another version,
+  at any slot, or, in a head it reads, a `layout_version` it does not write or a
+  `format_version` above what it reads. Only the magic is checked at every
+  slot: a lower head behind a usable one is swept unread. Rebuild, never migrate; or upgrade.
+- **Wrong chain** (`WrongChainError`): the head is the implementation's own and
+  readable, and its `chain_id` is not the chain being opened or synced.
 
 ## Considered options
 

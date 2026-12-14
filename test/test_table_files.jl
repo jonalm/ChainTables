@@ -359,11 +359,24 @@ end
     end
 end
 
+@testset "write_head! throws when its rename fails, and deletes nothing in the way" begin
+    with_touched_copy() do local_copy
+        dir = local_copy.path
+        in_the_way = joinpath(dir, "heads", "000000000002")
+        mkpath(joinpath(in_the_way, "inside"))
+        staged = write_staged_tables(local_copy)
+        moved = next_head(COPY_CHAIN_ID_TEXT, 2, hash_of(2), staged)
+        @test_throws Base.IOError "rename" write_head!(local_copy, moved)
+        @test isdir(joinpath(in_the_way, "inside"))
+        @test head(local_copy).slot == 1
+    end
+end
+
 @testset "write_head! sweeps orphans and .tmp files" begin
     with_touched_copy() do local_copy
         dir = local_copy.path
         touch(joinpath(dir, "tables", "0"^64))
-        touch(joinpath(dir, "tables", "abc.tmp"))
+        touch(joinpath(dir, "tables", "0123456789abcdef.tmp"))
         touch(joinpath(dir, "heads", "000000000099.tmp"))
         checkpoint_at!(local_copy, 2)
         @test head_names(dir) == ["000000000002"]

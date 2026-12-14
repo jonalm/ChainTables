@@ -6,6 +6,9 @@ const LAYOUT_VERSION = 1
 # decoded (ADR-0026).
 const HEAD_SEPARATOR = "chaintables/v1/head"
 
+# Enough bytes to hold another layout's separator, "chaintables/v<digits>/head".
+const SEPARATOR_PREFIX_BYTES = 64
+
 const HEAD_FIELDS = (
     "layout_version", "chain_id", "format_version", "slot", "transaction_hash",
     "state_fingerprint", "tables", "written_at_ms", "written_by",
@@ -181,10 +184,14 @@ function head_wire(bytes)
     return wire
 end
 
-# The separator of another layout version is told apart from a file that is not a head
-# file at all: the two call for different next moves.
+# A file cut off inside the separator may be a head whose rename reached the disk before
+# its bytes did (#116).
 function check_separator(bytes)
-    has_bytes_at(bytes, 1, codeunits(HEAD_SEPARATOR)) && return nothing
+    separator = codeunits(HEAD_SEPARATOR)
+    has_bytes_at(bytes, 1, separator) && return nothing
+    has_bytes_at(separator, 1, bytes) && throw(
+        HeadRejected(:damaged, "ends after $(length(bytes)) bytes, inside its separator")
+    )
     other = other_layout_separator(bytes)
     other === nothing &&
         throw(HeadRejected(:not_ours, "is not a ChainTables head file"))

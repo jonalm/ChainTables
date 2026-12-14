@@ -1,7 +1,7 @@
 # LazyFiles.jl API gap analysis
 
 > **Historical.** Written when the package was S3SQLite. LazyFiles was dropped
-> entirely ([ADR-0010](../adr/0010-s3sqlite-owns-its-s3-client-and-its-record-cache.md));
+> entirely ([ADR-0010](../adr/0010-the-package-owns-its-s3-client-and-its-record-cache.md));
 > the two properties the chain depended on are now ChainTables's own rules
 > there, and the rest of this analysis constrains nothing.
 

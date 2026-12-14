@@ -13,8 +13,8 @@ and of nothing on the machine. It is claimed unconditionally wherever the
 package runs.
 
 Decided at the pivot of 2026-09-12 and written down by issue #24. This ADR
-records the decision and draws its boundary; the tickets it unblocks fill in
-the representation.
+records the decision and draws its boundary; ADR-0023, ADR-0024 (with ADR-0043)
+and ADR-0025 fill in the representation.
 
 ## Why SQLite was a hazard
 
@@ -40,22 +40,24 @@ history.
 
 ## The model
 
-Stated abstractly, on purpose. A table is a shape (ADR-0003, as amended by
-issue #28) plus a map from primary key to row. A typed value is one of
-ADR-0019's four tags — `Int64`, `Float64`, `String`, bytes — or null where the
-shape allows it. Nothing here names a Julia type, an ordering, or a file:
+Stated abstractly, on purpose. A table is a shape (ADR-0003, ADR-0025) plus a
+map from primary key to row. A typed value is one of ADR-0019's four tags —
+`Int64`, `Float64`, `String`, bytes — or null where the shape allows it.
+Nothing here names a Julia type, an ordering, or a file; those are decided
+elsewhere:
 
-- the primary-key comparator, what a row is, and which of ADR-0003's and
-  ADR-0005's rules were SQLite's — issue #28;
+- the primary-key order, what a row is, and which of ADR-0003's and
+  ADR-0005's rules were SQLite's — ADR-0025 (issue #28);
 - the table files, the head file, verification at open and the crash windows —
-  issue #26;
-- how a user reads the model — issue #27.
+  ADR-0023 (issue #26);
+- how a user reads the model — ADR-0024 and ADR-0043 (issue #27).
 
 ## What the claim rests on
 
 - The stored bytes of a transaction record and a rejecting decoder (ADR-0006).
 - The apply rules: `insert`, `update` and `delete` act on the map by primary
-  key; `create_table`, `add_column` and `drop_table` act on the shape.
+  key; `create_table`, `add_column`, `drop_column` and `drop_table` act on the
+  shape (ADR-0025).
   Structural, never evaluative.
 - The frozen RFC 8949 §4.2.1 encoder and SHA-256 for the fingerprint
   (ADR-0006, ADR-0007).
@@ -74,7 +76,7 @@ content, so the fingerprint is a hash over the model, and what it tests is that
 two clients hold the same model: an apply bug, an encoder bug, or a Julia
 difference no one predicted. It also becomes the local copy's own integrity
 check — `table_hash` is defined over exactly the byte stream a table file holds
-(issue #26), so `table_hash == sha256(file)`. Divergence keeps its meaning: a
+(ADR-0023), so `table_hash == sha256(file)`. Divergence keeps its meaning: a
 mismatch that survives a fresh replay is two clients disagreeing about content.
 
 ## Apply never computes
@@ -108,8 +110,7 @@ record. `client` gains `julia` (tstr, `string(VERSION)`), advisory like
 `client.lib`. When a fingerprint mismatch fires, the suspects the record names
 are `client.lib` — package name and version — and `client.julia`.
 `format_version` stays 1: no chain has ever been written, so no bytes are owed
-compatibility. The three domain separators carry the old package name and are
-renamed by issue #29 with the package.
+compatibility. The three domain separators carry the package's name (ADR-0026).
 
 ## Considered options
 
@@ -135,27 +136,28 @@ renamed by issue #29 with the package.
 
 - **Deleted**: ADR-0004, ADR-0017, ADR-0018, ADR-0021.
 - **Amended in place here**: ADR-0006's envelope.
-- **Amended by this ADR, body edits owed by issue #32**: ADR-0007 (the model
+- **Amended by this ADR, bodies edited by issue #32**: ADR-0007 (the model
   replaces the read-back, the catalog and the C API; the primary-key order
-  comes from issue #28's comparator; there is nothing to exclude by name),
+  comes from ADR-0025; there is nothing to exclude by name),
   ADR-0010 (SQLite.jl leaves; the transport is stdlib plus the vendored
   encoder and the vendored signer), ADR-0019 (only the AWS open-time warning
   remains, since removed too; `assume_sqlite_is_equivalent` and `PRAGMA query_only` are gone),
-  ADR-0001 (its note on the deleted ADR-0004; the identifier charset is issue
-  #28's to re-decide).
-- **Owed to later pivot tickets**: ADR-0008 is superseded by issue #26; ADR-0009
-  and ADR-0013 are amended by issue #26; ADR-0003, ADR-0005 and ADR-0007's
-  ordering rule are amended by issue #28; ADR-0019's read surface by issue #27.
+  ADR-0001 (its note on the deleted ADR-0004; the identifier charset is
+  ADR-0025's).
+- **Settled by the later pivot tickets**: ADR-0023 (issue #26) deleted
+  ADR-0008 and amended ADR-0009 and ADR-0013; ADR-0025 (issue #28) amended
+  ADR-0003, ADR-0005 and ADR-0007's ordering rule; ADR-0024 (issue #27, with
+  ADR-0043) replaced ADR-0019's read surface.
 - **Leaves with no successor**: the C-API marshalling layer, the compile-options
   profile, the library-override check, the SQLite version axis of the matrix,
   the byte-faithful reader, `PRAGMA query_only`, **local index**, the SQLite
   half of the test substrate, and `test/sqlite_jl_marshalling.jl` (deleted by
-  issue #31, with the dependency). **Reserved table**'s successor is the head file (issue #26).
+  issue #31, with the dependency). **Reserved table**'s successor is the head file (ADR-0023).
 - **Assumed guarantee** keeps only its AWS instance (ADR-0016).
 - **Dependencies**: SQLite.jl leaves, and issue #27 put the DuckDB.jl extension
   out of scope (ADR-0024). That the count reached zero was a state, not a rule;
-  ADR-0027 sets the criterion for adding one. The `Project.toml` edit is issue
+  ADR-0027 sets the criterion for adding one. The `Project.toml` edit was issue
   #32's.
 - **Glossary**: **Typed value** and **Replay determinism** are redefined here;
-  the full pass is issue #30's.
+  issue #30 made the full pass.
 - Issues #20 and #23 are closed as invalidated.

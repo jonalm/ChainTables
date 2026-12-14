@@ -5,7 +5,7 @@ status: accepted
 # Commit is a conditional PUT to a sequence-numbered slot
 
 A transaction record is committed by a single `PutObject` carrying `If-None-Match: *`
-to the key `<prefix>/<12-digit zero-padded seq>`. S3 documents this as exact
+to the key `<prefix>/<12-digit zero-padded slot>`. S3 documents this as exact
 first-writer-wins: the first write to finish succeeds and every other gets `412
 Precondition Failed`. That *is* the conflict resolution — there is no second
 mechanism, no timestamp arbitration, and no tie-breaker, because there are no ties.
@@ -44,11 +44,9 @@ address. The integrity that hash keys would have provided is retained by carryin
   attachment is written once too, by `If-None-Match: *`, through a presigned PUT
   the gateway mints or a direct conditional PUT on a plain bucket; neither is
   unconditional, and neither writes a slot.)
-- **`seq` and `prev_hash` live inside the hashed envelope**, not only in the key.
-  (**The envelope field is named `slot` per ADR-0006**, following the glossary;
-  the 12-digit key and everything else here stands.)
+- **`slot` and `prev_hash` live inside the hashed envelope**, not only in the key.
   Compaction dissolves individual keys as addresses, so a record whose position lived
-  only in its key would lose it; and a `seq` outside the hash would let a record be
+  only in its key would lose it; and a `slot` outside the hash would let a record be
   relocated to another slot undetected.
 - **A chain exists iff slot 0 exists.** Chain creation is an ordinary commit, with no
   bootstrap step, and two clients racing to create the same chain are resolved by the

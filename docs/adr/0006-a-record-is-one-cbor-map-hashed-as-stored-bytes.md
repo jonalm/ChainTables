@@ -27,9 +27,8 @@ payload blob.
 at least one, so every row slot is at least 1.
 
 Text keys, named from `CONTEXT.md`. Keys are sorted by the encoder per §4.2.1, so
-the order above is expository only. The field is `slot`, not `seq` — **this
-supersedes ADR-0002's spelling** of the envelope field; the rest of that ADR,
-including the 12-digit key, stands.
+the order above is expository only. The field is `slot`, the glossary's word,
+as in ADR-0002.
 
 ## The argument for hashing stored bytes
 
@@ -95,13 +94,10 @@ Pinning what §4.2.2 leaves open, per issue #4:
   content divergence, which the fingerprint catches one record later.
 - **A sealed core plus an unhashed `attestation` region**, so a future
   server-mediated write path could annotate a client's record without moving the
-  chain hash. Rejected in favour of the simpler shape: a server changes who
-  *authors* a record, not who annotates one. The client sends ops, the server
-  builds and hashes the record, the client receives what was committed.
-  *Superseded by ADR-0028*: the server that arrived is a gateway which
-  **validates and never authors** — the client builds the record as here, and
-  the gateway checks `client.user` against the caller and does the conditional
-  put. The sealed-core rejection stands; the "server authors" shape does not.
+  chain hash. Rejected: a server on the write path is a gateway which
+  **validates and never authors or annotates** (ADR-0028). The client builds the
+  record as here, and the gateway checks `client.user` against the caller and
+  does the conditional put, so there is nothing for such a region to hold.
 - **MessagePack, BSON, Avro.** All three carry the four value types exactly, and
   once byte-identity stopped being required of the wire they became admissible on
   fidelity. Avro is the interesting one — positional fields mean the key-ordering
@@ -138,12 +134,10 @@ Pinning what §4.2.2 leaves open, per issue #4:
   #9's unknown op tag. A client never reads part of a record. The cost is
   explicit: every format addition is a `format_version` bump requiring every
   client to update.
-- **The server era is `format_version` 2.** No `server` field is reserved in v1,
-  because a v1 client could do nothing with a server assertion it cannot check.
-  The map's forward-compatibility constraint is met by intent recorded here, not
-  by a mechanism. *Superseded by ADR-0028*: the gateway validates the record
-  the client built and asserts nothing inside it, so the server era arrived
-  with `format_version` still 1 and no server field is needed.
+- **No `server` field.** A gateway validates the record the client built and
+  asserts nothing inside it (ADR-0028), so a record written through a gateway is
+  `format_version` 1 like any other. A v1 client could do nothing with a server
+  assertion it cannot check, so none is reserved.
 - **`client.lib` and `client.julia` are advisory** and gate nothing. Their
   job is forensic: when a fingerprint mismatch fires, the record names the
   suspect — the package name and version, and the Julia version. *Amended by
