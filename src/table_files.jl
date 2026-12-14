@@ -45,13 +45,14 @@ end
 # table file it names, to a `.tmp` that is then renamed. The slot moves up and the chain
 # id stays. Afterwards every table in `content` is a loaded table of the new head.
 # The bytes reach the disk before the rename, and the rename before the sweep deletes
-# the lower head, so a crash never leaves a cut-off head as the only one.
+# the lower head, so a crash never leaves a cut-off head as the only one. A failed
+# rename throws: `mv` would fall back to a delete or an unsynced copy.
 function write_head!(local_copy::LocalCopy, head_file::Head)
     check_open(local_copy)
     check_advance(local_copy, head_file.chain_id, head_file.slot)
     target = head_path(local_copy, head_file.slot)
     write_synced(target * ".tmp", encode_head(head_file))
-    mv(target * ".tmp", target; force = true)
+    Base.rename(target * ".tmp", target)
     sync_directory(dirname(target))
     local_copy.head = head_file
     local_copy.tables = table_hashes(head_file)
