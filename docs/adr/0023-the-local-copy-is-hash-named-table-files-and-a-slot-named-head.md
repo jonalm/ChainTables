@@ -88,9 +88,17 @@ The pin is an empty file `pin`. `as_of` creates it, `unpin!` deletes it, and
 
 Every file is written to a `.tmp` file in its directory (the head's is
 `<name>.tmp`; a table file's has a random name) and renamed into place.
-No file is ever overwritten. The head is written after every table file it
-names, so a head file, when it exists, names files that exist and are complete.
-That is the whole crash-safety argument; there is no journal and no transaction.
+No file is ever overwritten. The head's rename either succeeds or throws; it
+never falls back to a delete or a copy. The head is written after every table
+file it names, so after a crash of the process a head file names files that
+exist and are complete. There is no journal and no transaction.
+
+**A power loss is not yet covered.** Table files are not synced to disk (#119),
+so the OS may write a head, which is synced, before the table files it names.
+After a power loss a durable head can name a table file that is empty, cut off
+or missing. `open` catches a missing file; an empty or cut-off one is caught
+only when its table is loaded, by the hash check. Until #119, recover by
+deleting the directory and syncing a fresh local copy.
 
 **Commit** (amends ADR-0009): apply to the model → write the touched tables'
 files (a name that already exists is skipped) → fingerprint over the new
@@ -114,7 +122,9 @@ verb.
 whose named files all exist; failing that, the next lower one if present (the
 crash window leaves at most two); failing that, a hard error. A head's bytes are synced
 to disk before its rename, and `heads/` after it, before the sweep deletes the
-lower head; so a crash leaves the new head whole or the old one in place. A
+lower head; so a power loss leaves the new head whole or the old one in place.
+This covers the head file only: the new head's table files may not have reached
+the disk (above, #119). A
 head file cut off inside its magic, empty included, is not self-consistent, and
 counts as a damaged head only beside a head whose magic is whole; alone, it
 proves nothing about who wrote it.
