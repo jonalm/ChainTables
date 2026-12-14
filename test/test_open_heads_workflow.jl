@@ -124,6 +124,12 @@ const OTHER_LAYOUTS = [
             "the head file begins \"chaintables/v2/head\", not \"chaintables/v1/head\"",
     ),
     (
+        name = "the separator of layout version 10, longer than this client's",
+        damage = bytes -> vcat(codeunits("chaintables/v10/head"), bytes[20:end]),
+        detail =
+            "the head file begins \"chaintables/v10/head\", not \"chaintables/v1/head\"",
+    ),
+    (
         name = "format version 2",
         damage = bytes -> rewritten_head(bytes; format_version = 2),
         detail = "the head file has format version 2, above this client's maximum, 1",

@@ -6,6 +6,9 @@ const LAYOUT_VERSION = 1
 # decoded (ADR-0026).
 const HEAD_SEPARATOR = "chaintables/v1/head"
 
+# Enough bytes to hold another layout's separator, "chaintables/v<digits>/head".
+const SEPARATOR_PREFIX_BYTES = 64
+
 const HEAD_FIELDS = (
     "layout_version", "chain_id", "format_version", "slot", "transaction_hash",
     "state_fingerprint", "tables", "written_at_ms", "written_by",

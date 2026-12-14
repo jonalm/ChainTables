@@ -216,7 +216,7 @@ function has_whole_separator(path, name)
     head_path = joinpath(heads_dir(path), name)
     isfile(head_path) || throw(NotALocalCopyError(; path, file, reason = :foreign_head))
     try
-        check_separator(read_start(head_path, ncodeunits(HEAD_SEPARATOR)))
+        check_separator(read_start(head_path, SEPARATOR_PREFIX_BYTES))
     catch e
         e isa HeadRejected || rethrow()
         throw_unless_damaged(path, file, e)
