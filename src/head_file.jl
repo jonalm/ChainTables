@@ -181,9 +181,8 @@ function head_wire(bytes)
     return wire
 end
 
-# The separator of another layout version is told apart from a file that is not a head
-# file at all: the two call for different next moves. A file cut off inside the separator,
-# empty included, is a head of ours that a crash left unwritten (#116).
+# A file cut off inside the separator may be a head whose rename reached the disk before
+# its bytes did (#116).
 function check_separator(bytes)
     separator = codeunits(HEAD_SEPARATOR)
     has_bytes_at(bytes, 1, separator) && return nothing

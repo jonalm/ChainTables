@@ -114,7 +114,8 @@ verb.
 whose named files all exist; failing that, the next lower one if present (the
 crash window leaves at most two); failing that, a hard error. A head file cut
 off inside its magic, empty included, is not self-consistent: the rename can
-reach the disk before the bytes do.
+reach the disk before the bytes do. Such a file counts as a damaged head only
+beside a head whose magic is whole; alone, it proves nothing about who wrote it.
 
 ## What `open` verifies, and the memory model
 
@@ -218,13 +219,15 @@ The three refusals at open, stated for any implementation:
   (`no_layout`), or a `heads/` holding an entry the implementation did not write
   (`foreign_head`): a head-named entry, at any slot, that is not a file or does
   not begin with a magic of its family, or, with no head-named file, any entry but its own
-  `.tmp` files and dotfiles. A file that is a strict prefix of its magic, empty
-  included, is its own damaged head, not a foreign one. Nothing here is this
-  implementation's.
+  `.tmp` files and dotfiles, or head-named files that are all strict prefixes
+  of its magic, empty included. Beside a head whose magic is whole, such a
+  prefix is its own damaged head, not a foreign one. Nothing here is proven
+  this implementation's.
 - **Layout version** (`LayoutVersionError`): a head is the implementation's own,
   but under another layout version — a magic of its family with another version,
-  at any slot, or a `layout_version` it does not write — or with a
-  `format_version` above what it reads. Rebuild, never migrate; or upgrade.
+  at any slot, or, in a head it reads, a `layout_version` it does not write or a
+  `format_version` above what it reads. Only the magic is checked at every
+  slot: a lower head behind a usable one is swept unread. Rebuild, never migrate; or upgrade.
 - **Wrong chain** (`WrongChainError`): the head is the implementation's own and
   readable, and its `chain_id` is not the chain being opened or synced.
 

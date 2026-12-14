@@ -241,13 +241,14 @@ const CUT_OFF_HEADS = [
 @testset "open refuses a copy whose only head file is cut off" begin
     @testset "$(case.name)" for case in CUT_OFF_HEADS
         with_damaged_head(Returns(case.bytes)) do dir
+            tables = table_names(dir)
             err = @test_throws(
-                LocalCopyInconsistentError,
-                "heads/000000000001 ends after $(length(case.bytes)) bytes, inside its " *
-                    "separator",
+                NotALocalCopyError, "ChainTables did not write `file`.",
                 ChainTables.open(NoChain(), dir)
             )
-            @test err.value.reason === :no_usable_head
+            @test err.value.reason === :foreign_head
+            @test err.value.file == "heads/000000000001"
+            @test table_names(dir) == tables
         end
     end
 end
@@ -267,7 +268,10 @@ end
 @testset "open refuses a foreign head file below its own head" begin
     with_two_heads() do dir, only_in_2
         write(head_file_path(dir, 1), "SQLite format 3\0")
-        err = @test_throws NotALocalCopyError ChainTables.open(NoChain(), dir)
+        err = @test_throws(
+            NotALocalCopyError, "ChainTables did not write `file`.",
+            ChainTables.open(NoChain(), dir)
+        )
         @test err.value.reason === :foreign_head
         @test err.value.file == "heads/000000000001"
         @test head_names(dir) == ["000000000001", "000000000002"]
@@ -279,7 +283,10 @@ end
     with_two_heads() do dir, only_in_2
         file = head_file_path(dir, 1)
         write(file, vcat(codeunits("chaintables/v2/head"), read(file)[20:end]))
-        err = @test_throws LayoutVersionError ChainTables.open(NoChain(), dir)
+        err = @test_throws(
+            LayoutVersionError, "begins \"chaintables/v2/head\", not \"chaintables/v1/head\"",
+            ChainTables.open(NoChain(), dir)
+        )
         @test err.value.file == "heads/000000000001"
         @test head_names(dir) == ["000000000001", "000000000002"]
     end
@@ -288,7 +295,10 @@ end
 @testset "open refuses a directory named like a head" begin
     with_damaged_head(identity) do dir
         mkdir(head_file_path(dir, 0))
-        err = @test_throws NotALocalCopyError ChainTables.open(NoChain(), dir)
+        err = @test_throws(
+            NotALocalCopyError, "ChainTables did not write `file`.",
+            ChainTables.open(NoChain(), dir)
+        )
         @test err.value.reason === :foreign_head
         @test err.value.file == "heads/000000000000"
     end

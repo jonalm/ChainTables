@@ -187,7 +187,10 @@ function read_highest_usable_head(path, expected)
         check_no_foreign_head(path)
         return nothing
     end
-    foreach(name -> check_head_owner(path, name), names)
+    is_whole = map(name -> has_whole_separator(path, name), names)
+    any(is_whole) || throw(
+        NotALocalCopyError(; path, file = "heads/$(first(names))", reason = :foreign_head)
+    )
     faults = String[]
     for name in names
         try
@@ -206,10 +209,9 @@ function read_highest_usable_head(path, expected)
     throw(LocalCopyInconsistentError(; path, file, reason = :no_usable_head, detail))
 end
 
-# Every head-named file's separator is checked before a head is chosen, whatever its
-# slot, so that the sweep never deletes another implementation's head or one of another
-# layout (ADR-0023).
-function check_head_owner(path, name)
+# A file cut off inside the separator gives `false`: it is a damaged head of ours only
+# beside a head whose separator is whole, since an empty file proves nothing (ADR-0023).
+function has_whole_separator(path, name)
     file = "heads/$name"
     head_path = joinpath(heads_dir(path), name)
     isfile(head_path) || throw(NotALocalCopyError(; path, file, reason = :foreign_head))
@@ -218,8 +220,9 @@ function check_head_owner(path, name)
     catch e
         e isa HeadRejected || rethrow()
         throw_unless_damaged(path, file, e)
+        return false
     end
-    return nothing
+    return true
 end
 
 function throw_unless_damaged(path, file, rejected::HeadRejected)
@@ -231,9 +234,6 @@ function throw_unless_damaged(path, file, rejected::HeadRejected)
     return nothing
 end
 
-# With no head of ours, an entry in `heads/` other than our own `.tmp` or a dotfile (such
-# as Finder's `.DS_Store`) is another implementation's head: refuse before the sweep
-# deletes its table files (ADR-0023).
 function check_no_foreign_head(path)
     entries = readdir(heads_dir(path))
     foreign = findfirst(is_foreign_head_entry, entries)
