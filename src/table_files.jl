@@ -51,8 +51,9 @@ function write_head!(local_copy::LocalCopy, head_file::Head)
     check_open(local_copy)
     check_advance(local_copy, head_file.chain_id, head_file.slot)
     target = head_path(local_copy, head_file.slot)
-    write_synced(target * ".tmp", encode_head(head_file))
-    Base.rename(target * ".tmp", target)
+    tmp = temporary_head_path(local_copy, head_file.slot)
+    write_synced(tmp, encode_head(head_file))
+    Base.rename(tmp, target)
     sync_directory(dirname(target))
     local_copy.head = head_file
     local_copy.tables = table_hashes(head_file)
@@ -181,10 +182,6 @@ function write_table_file(local_copy::LocalCopy, t::Model.Table)
         mv(tmp, target; force = true)
     end
     return hash
-end
-
-function temporary_table_path(local_copy::LocalCopy)
-    return joinpath(tables_dir(local_copy), bytes2hex(rand(UInt8, 8)) * ".tmp")
 end
 
 # The table files that the head names, each with its tables in name order. Two tables

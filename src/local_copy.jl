@@ -284,6 +284,14 @@ function sweep_orphans(local_copy::LocalCopy)
     return nothing
 end
 
+# The only names a writer gives a `.tmp`; the sweep finds them by `TABLE_TMP_NAME` and
+# `HEAD_TMP_NAME`.
+function temporary_table_path(local_copy::LocalCopy)
+    return joinpath(tables_dir(local_copy), bytes2hex(rand(UInt8, 8)) * ".tmp")
+end
+
+temporary_head_path(local_copy::LocalCopy, slot) = head_path(local_copy, slot) * ".tmp"
+
 kept_head_names(::Nothing) = String[]
 kept_head_names(head_file::Head) = [head_filename(head_file.slot)]
 

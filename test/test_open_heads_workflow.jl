@@ -134,12 +134,53 @@ const OTHER_LAYOUTS = [
         damage = bytes -> rewritten_head(bytes; format_version = 2),
         detail = "the head file has format version 2, above this client's maximum, 1",
     ),
+    (
+        name = "the separator of layout version 2, cut off",
+        damage = Returns(Vector{UInt8}("chaintables/v2/he")),
+        detail = "the head file ends after 17 bytes, inside another layout's separator: " *
+            "\"chaintables/v2/he\"",
+    ),
+    (
+        name = "the separator of layout version 12, cut off after its digits",
+        damage = Returns(Vector{UInt8}("chaintables/v12")),
+        detail = "the head file ends after 15 bytes, inside another layout's separator: " *
+            "\"chaintables/v12\"",
+    ),
+    (
+        name = "the separator of a 45-digit layout version, the longest",
+        damage = bytes -> vcat(codeunits("chaintables/v" * "9"^45 * "/head"), bytes[20:end]),
+        detail = "the head file begins \"chaintables/v" * "9"^45 * "/head\", " *
+            "not \"chaintables/v1/head\"",
+    ),
+    (
+        name = "the separator of a 45-digit layout version, cut off",
+        damage = Returns(Vector{UInt8}("chaintables/v" * "9"^45 * "/hea")),
+        detail = "the head file ends after 62 bytes, inside another layout's separator: " *
+            "\"chaintables/v" * "9"^45 * "/hea\"",
+    ),
 ]
 
 const FOREIGN_FILES = [
     (name = "another program's file", bytes = Vector{UInt8}("SQLite format 3\0")),
     (name = "a separator with no version", bytes = Vector{UInt8}("chaintables/v/head")),
-    (name = "a separator that ends early", bytes = Vector{UInt8}("chaintables/v12")),
+    (name = "a version and no separator", bytes = Vector{UInt8}("chaintables/v2/hx")),
+    (name = "a version that is not all digits", bytes = Vector{UInt8}("chaintables/v2x")),
+    (
+        name = "digits past the first 64 bytes, then no separator",
+        bytes = Vector{UInt8}("chaintables/v" * "9"^60 * "xyz"),
+    ),
+    (
+        name = "digits past the first 64 bytes, then a separator",
+        bytes = Vector{UInt8}("chaintables/v" * "9"^60 * "/head"),
+    ),
+    (
+        name = "a separator with 46 digits, 64 bytes",
+        bytes = Vector{UInt8}("chaintables/v" * "9"^46 * "/head"),
+    ),
+    (
+        name = "a separator with 46 digits, cut off",
+        bytes = Vector{UInt8}("chaintables/v" * "9"^46 * "/hea"),
+    ),
 ]
 
 # A copy at slot 1, closed, whose one head file is then replaced by `damage` of it.
@@ -291,6 +332,18 @@ end
         write(file, vcat(codeunits("chaintables/v2/head"), read(file)[20:end]))
         err = @test_throws(
             LayoutVersionError, "begins \"chaintables/v2/head\", not \"chaintables/v1/head\"",
+            ChainTables.open(NoChain(), dir)
+        )
+        @test err.value.file == "heads/000000000001"
+        @test head_names(dir) == ["000000000001", "000000000002"]
+    end
+end
+
+@testset "open refuses another layout's cut-off head file below its own head" begin
+    with_two_heads() do dir, only_in_2
+        write(head_file_path(dir, 1), "chaintables/v2/he")
+        err = @test_throws(
+            LayoutVersionError, "inside another layout's separator: \"chaintables/v2/he\"",
             ChainTables.open(NoChain(), dir)
         )
         @test err.value.file == "heads/000000000001"

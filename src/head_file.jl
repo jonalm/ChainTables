@@ -6,7 +6,8 @@ const LAYOUT_VERSION = 1
 # decoded (ADR-0026).
 const HEAD_SEPARATOR = "chaintables/v1/head"
 
-# Enough bytes to hold another layout's separator, "chaintables/v<digits>/head".
+# The bytes that decide whose a head file is: a separator of the family is shorter
+# (ADR-0023).
 const SEPARATOR_PREFIX_BYTES = 64
 
 const HEAD_FIELDS = (
@@ -195,7 +196,16 @@ function check_separator(bytes)
     other = other_layout_separator(bytes)
     other === nothing &&
         throw(HeadRejected(:not_ours, "is not a ChainTables head file"))
-    throw(HeadRejected(:layout, "begins $(repr(other)), not $(repr(HEAD_SEPARATOR))"))
+    other.is_whole && throw(
+        HeadRejected(:layout, "begins $(repr(other.text)), not $(repr(HEAD_SEPARATOR))")
+    )
+    throw(
+        HeadRejected(
+            :layout,
+            "ends after $(length(bytes)) bytes, inside another layout's separator: " *
+                repr(other.text),
+        )
+    )
 end
 
 function has_bytes_at(bytes, start, part)
@@ -203,17 +213,25 @@ function has_bytes_at(bytes, start, part)
     return stop <= length(bytes) && view(bytes, start:stop) == part
 end
 
-# "chaintables/v<digits>/head" at the start of the bytes, or `nothing`.
+# "chaintables/v<digits>/head" in the first SEPARATOR_PREFIX_BYTES bytes, whole, or cut
+# off after the digits by the end of a shorter file; else `nothing`.
 function other_layout_separator(bytes)
     lead = codeunits("chaintables/v")
     tail = codeunits("/head")
-    has_bytes_at(bytes, 1, lead) || return nothing
+    start = view(bytes, 1:min(length(bytes), SEPARATOR_PREFIX_BYTES))
+    has_bytes_at(start, 1, lead) || return nothing
     first_digit = length(lead) + 1
-    after_digits = findnext(!is_ascii_digit, bytes, first_digit)
-    after_digits === nothing && return nothing
+    after_digits =
+        something(findnext(!is_ascii_digit, start, first_digit), length(start) + 1)
     after_digits > first_digit || return nothing
-    has_bytes_at(bytes, after_digits, tail) || return nothing
-    return String(bytes[1:(after_digits + length(tail) - 1)])
+    after_digits + length(tail) - 1 < SEPARATOR_PREFIX_BYTES || return nothing
+    if has_bytes_at(start, after_digits, tail)
+        text = String(start[1:(after_digits + length(tail) - 1)])
+        return (; text, is_whole = true)
+    end
+    is_cut_off = length(bytes) < SEPARATOR_PREFIX_BYTES &&
+        has_bytes_at(tail, 1, view(start, after_digits:length(start)))
+    return is_cut_off ? (; text = String(start[1:end]), is_whole = false) : nothing
 end
 
 is_ascii_digit(byte::UInt8) = UInt8('0') <= byte <= UInt8('9')
