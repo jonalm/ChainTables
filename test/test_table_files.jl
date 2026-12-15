@@ -384,6 +384,39 @@ end
     end
 end
 
+# A crash between a write and its rename leaves a `.tmp`; a failed write stands in.
+@testset "the sweep deletes the .tmp that a failed table file write leaves" begin
+    with_touched_copy() do local_copy
+        dir = local_copy.path
+        empty!(local_copy.content["w"].slots)
+        @test_throws BoundsError write_staged_tables(local_copy)
+        discard!(local_copy)
+        @test table_names(dir) == sort(unique(map(bytes2hex, values(local_copy.tables))))
+    end
+end
+
+@testset "the sweep deletes the .tmp that a failed head write leaves" begin
+    with_touched_copy() do local_copy
+        dir = local_copy.path
+        in_the_way = mkdir(joinpath(dir, "heads", "000000000002"))
+        staged = write_staged_tables(local_copy)
+        moved = next_head(COPY_CHAIN_ID_TEXT, 2, hash_of(2), staged)
+        @test_throws Base.IOError write_head!(local_copy, moved)
+        rm(in_the_way)
+        discard!(local_copy)
+        @test head_names(dir) == ["000000000001"]
+    end
+end
+
+@testset "the sweep deletes the .tmp that repair names" begin
+    with_touched_copy() do local_copy
+        written = ChainTables.temporary_table_path(local_copy)
+        touch(written)
+        discard!(local_copy)
+        @test !isfile(written)
+    end
+end
+
 @testset "next_head takes its time from the clock" begin
     with_touched_copy() do local_copy
         staged = write_staged_tables(local_copy)

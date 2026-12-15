@@ -121,11 +121,18 @@ the renamed head and its table files, and the copy stays at its old head.
 
 **Sweep**, at open after the head is chosen and after every head write: delete
 every head but the chosen one, every table file the chosen head does not name,
-and every `.tmp` of the implementation's own naming (`<slot>.tmp` in `heads/`, a
-random 16-hex-digit name in `tables/`). Any other name is left alone. Silent —
-everything deleted is derived. Deleting *local* files is fine; ADR-0012 forbids
-deletion of bucket objects only, and the object-store port still has no delete
-verb.
+and every `.tmp` of the implementation's own naming: `<12 digits>.tmp` in
+`heads/` (the head's own name), `<16 lowercase hex digits>.tmp` in `tables/` (a
+random name). Its writers name every `.tmp` so. Any other name is left alone.
+Silent — everything deleted is derived. Deleting *local* files is fine; ADR-0012
+forbids deletion of bucket objects only, and the object-store port still has no
+delete verb.
+
+Those two `.tmp` names are **reserved for this implementation**, as its magic
+is: another implementation must not write a file so named into a local copy.
+This one takes such a file for its own and sweeps it, and in `heads/` with no
+head beside it does not count it as foreign (`tables/` is never checked for
+ownership, below).
 
 **Choosing the head at open**: the highest head that is self-consistent and
 whose named files all exist; failing that, the next lower one if present (the
@@ -238,19 +245,31 @@ The three refusals at open, stated for any implementation:
 - **Not a local copy** (`NotALocalCopyError`): the path is a file
   (`not_a_directory`), a non-empty directory without the implementation's layout
   (`no_layout`), or a `heads/` holding an entry the implementation did not write
-  (`foreign_head`): a head-named entry, at any slot, that is not a file or does
-  not begin with a magic of its family, or, with no head-named file, any entry but its own
-  `.tmp` files and dotfiles, or head-named files that are all strict prefixes
-  of its magic, empty included. Beside a head whose magic is whole, such a
-  prefix is its own damaged head, not a foreign one. Nothing here is proven
-  this implementation's.
+  (`foreign_head`): a head-named entry, at any slot, that is not a file or is
+  not classed below as its own or as another layout's, or, with no head-named
+  file, any entry but its own `.tmp` files and dotfiles, or head-named files
+  that are all strict prefixes of its own magic, empty included. Beside a head
+  whose magic is whole, such a prefix is its own damaged head, not a foreign
+  one. Nothing here is proven this implementation's.
 - **Layout version** (`LayoutVersionError`): a head is the implementation's own,
   but under another layout version — a magic of its family with another version,
-  at any slot, or, in a head it reads, a `layout_version` it does not write or a
-  `format_version` above what it reads. Only the magic is checked at every
-  slot: a lower head behind a usable one is swept unread. Rebuild, never migrate; or upgrade.
+  at any slot, or a head-named file cut off after the version digits of such a
+  magic (`chaintables/v2/he`, `chaintables/v12`: only its family begins
+  `chaintables/v<digits>`); or, in a head it reads, a `layout_version` it does
+  not write or a `format_version` above what it reads. Only the magic is checked
+  at every slot: a lower head behind a usable one is swept unread. Rebuild,
+  never migrate; or upgrade.
 - **Wrong chain** (`WrongChainError`): the head is the implementation's own and
   readable, and its `chain_id` is not the chain being opened or synced.
+
+A head-named file is classed by its first 64 bytes, and by whether it is
+shorter, in this order: it begins with its own magic (its own head); it is a
+strict prefix of its own magic (its own head, cut off: so `chaintables/v1` is
+its own and not a cut-off `chaintables/v12`); it begins with a magic of its
+family (another layout); it is shorter than 64 bytes and a strict prefix of
+such a magic, at least one version digit included (another layout, cut off);
+anything else is foreign. A magic of the family is shorter than 64 bytes, and a
+version too long for that makes the file foreign.
 
 ## Considered options
 
