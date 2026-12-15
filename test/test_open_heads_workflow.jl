@@ -146,6 +146,18 @@ const OTHER_LAYOUTS = [
         detail = "the head file ends after 15 bytes, inside another layout's separator: " *
             "\"chaintables/v12\"",
     ),
+    (
+        name = "the separator of a 45-digit layout version, the longest",
+        damage = bytes -> vcat(codeunits("chaintables/v" * "9"^45 * "/head"), bytes[20:end]),
+        detail = "the head file begins \"chaintables/v" * "9"^45 * "/head\", " *
+            "not \"chaintables/v1/head\"",
+    ),
+    (
+        name = "the separator of a 45-digit layout version, cut off",
+        damage = Returns(Vector{UInt8}("chaintables/v" * "9"^45 * "/hea")),
+        detail = "the head file ends after 62 bytes, inside another layout's separator: " *
+            "\"chaintables/v" * "9"^45 * "/hea\"",
+    ),
 ]
 
 const FOREIGN_FILES = [
@@ -160,6 +172,14 @@ const FOREIGN_FILES = [
     (
         name = "digits past the first 64 bytes, then a separator",
         bytes = Vector{UInt8}("chaintables/v" * "9"^60 * "/head"),
+    ),
+    (
+        name = "a separator with 46 digits, 64 bytes",
+        bytes = Vector{UInt8}("chaintables/v" * "9"^46 * "/head"),
+    ),
+    (
+        name = "a separator with 46 digits, cut off",
+        bytes = Vector{UInt8}("chaintables/v" * "9"^46 * "/hea"),
     ),
 ]
 

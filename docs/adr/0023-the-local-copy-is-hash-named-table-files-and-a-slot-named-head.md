@@ -255,21 +255,22 @@ The three refusals at open, stated for any implementation:
   but under another layout version — a magic of its family with another version,
   at any slot, or a head-named file cut off after the version digits of such a
   magic (`chaintables/v2/he`, `chaintables/v12`: only its family begins
-  `chaintables/v<digits>`); or, in a head it reads, a `layout_version` it does
-  not write or a `format_version` above what it reads. Only the magic is checked
+  `chaintables/v` and up to 45 digits); or, in a head it reads, a
+  `layout_version` it does not write or a `format_version` above what it reads. Only the magic is checked
   at every slot: a lower head behind a usable one is swept unread. Rebuild,
   never migrate; or upgrade.
 - **Wrong chain** (`WrongChainError`): the head is the implementation's own and
   readable, and its `chain_id` is not the chain being opened or synced.
 
-A head-named file is classed by its first 64 bytes, and by whether it is
-shorter, in this order: it begins with its own magic (its own head); it is a
-strict prefix of its own magic (its own head, cut off: so `chaintables/v1` is
-its own and not a cut-off `chaintables/v12`); it begins with a magic of its
-family (another layout); it is shorter than 64 bytes and a strict prefix of
-such a magic, at least one version digit included (another layout, cut off);
-anything else is foreign. A magic of the family is shorter than 64 bytes, and a
-version too long for that makes the file foreign.
+A magic of the family is `chaintables/v`, one to 45 ASCII digits, then
+`/head`: at most 63 bytes, so the first 64 bytes of a file decide its class. A
+head-named file is classed in this order: it begins with its own magic (its own
+head); the whole file is a strict prefix of its own magic (its own head, cut
+off: so `chaintables/v1` is its own and not a cut-off `chaintables/v12`); it
+begins with a magic of the family (another layout); the whole file is a strict
+prefix of a magic of the family and holds at least one version digit (another
+layout, cut off); anything else is foreign, a version of more than 45 digits
+included.
 
 ## Considered options
 

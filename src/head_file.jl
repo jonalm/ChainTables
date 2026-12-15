@@ -224,6 +224,7 @@ function other_layout_separator(bytes)
     after_digits =
         something(findnext(!is_ascii_digit, start, first_digit), length(start) + 1)
     after_digits > first_digit || return nothing
+    after_digits + length(tail) - 1 < SEPARATOR_PREFIX_BYTES || return nothing
     if has_bytes_at(start, after_digits, tail)
         text = String(start[1:(after_digits + length(tail) - 1)])
         return (; text, is_whole = true)

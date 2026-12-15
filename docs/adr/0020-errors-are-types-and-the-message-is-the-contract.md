@@ -16,8 +16,9 @@ language spells an error. **The kind names in the table are normative.** They
 were derived from the Julia type's name without `Error`, in snake case, with an
 acronym as one word (`AttachmentURLExpiredError` is `attachment_url_expired`,
 not `attachment_u_r_l_expired`); a new kind is added to the table, not derived. A
-field that holds a `reason` takes exactly the values listed under **Reason
-values** below. A field that holds a host-language value is marked *binding*
+field that holds a `reason` takes only the values listed under **Reason values**
+below; each kind's list is closed unless its row says it is open, and only
+`write_refused`'s is. A field that holds a host-language value is marked *binding*
 in the table: its presence is the Julia binding's, and another binding carries
 its own language's equivalent or none. **The message text**, and the Julia type
 and function names in the table, are **the Julia binding's contract**: another
@@ -66,7 +67,7 @@ which are `String`s.
 | `lost_race` | `slot_taken` (from commit); `chain_exists` (from create_chain) |
 | `not_a_local_copy` | `not_a_directory`; `no_layout`; `foreign_head` (ADR-0023) |
 | `local_copy_inconsistent` | `no_usable_head`; `table_file_missing`; `table_file_hash`; `table_file_not_canonical`; `row_slot_above_head` |
-| `write_refused` | the gateway's code: `not_allowed`; `author_mismatch`; `s3_refused`. Set by the client: `forbidden` (a `403` with no gateway code, AWS's own before the gateway ran); `no_mint_route` (a gateway deployed before attachments); `not_allowed` (the caller is neither an IAM user nor an assumed role, so it has no name a policy could allow) (ADR-0028, ADR-0046). Another gateway code on a `403` is passed through, and the message says the client does not know it |
+| `write_refused` | the gateway's code: `not_allowed`; `author_mismatch`; `s3_refused`. Set by the client: `forbidden` (a `403` with no gateway code, AWS's own before the gateway ran); `no_mint_route` (a gateway deployed before attachments); `not_allowed` (the caller is neither an IAM user nor an assumed role, so it has no name a policy could allow) (ADR-0028, ADR-0046). **Open:** any other gateway code (`[A-Za-z0-9_]*`) on a `403` is passed through as `reason` unchanged, and the message says the client does not know it; another code on any other status is a `transport` error, not this one. |
 | `attachment_url_expired` | `expired_before_upload`; `outlasted`; `expired_early` (ADR-0046) |
 | `credentials_export` | `login_needed`; `role_not_assigned`; `unreadable_output` |
 
