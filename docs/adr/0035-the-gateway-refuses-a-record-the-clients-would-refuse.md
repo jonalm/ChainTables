@@ -31,7 +31,14 @@ steps:
 Step 2 relies on `cbor2`'s canonical encoder producing the same bytes as the
 Julia encoder. It did on all 96 cases of the conformance corpus
 (`test/data/cbor_conformance`, ADR-0006), with the same pinned `cbor2` version the gateway
-runs. A `cbor2` upgrade must re-run that corpus.
+runs. A `cbor2` upgrade must re-run that corpus: the gateway's tests put the
+frozen bytes of every case through `decode_record`.
+
+The refusals are pinned by `test/data/rejection_vectors.toml`, which the Julia
+suite and the gateway's both read: Julia refuses every entry as
+`malformed_record`, and the gateway refuses every entry not marked `julia_only`
+as `400 not_cbor_map`. The marked ones break a rule of the envelope, which the
+gateway does not check.
 
 This is still not content validation. The gateway does not read `prev_hash`,
 `chain_id`, the ops or `format_version`, and a record that is well-encoded but
