@@ -134,6 +134,11 @@ Pinning what §4.2.2 leaves open, per issue #4:
   #9's unknown op tag. A client never reads part of a record. The cost is
   explicit: every format addition is a `format_version` bump requiring every
   client to update.
+- **Every format version stays readable, and its stored bytes are checked in.**
+  `test/data/frozen_records.toml` holds literal record bytes with the transaction
+  hash and the fields a reader must get from them; the Julia suite and the
+  gateway's both read it. A new format version adds entries, never edits old
+  ones: an edit is a chain break and needs an ADR.
 - **No `server` field.** A gateway validates the record the client built and
   asserts nothing inside it (ADR-0028), so a record written through a gateway is
   `format_version` 1 like any other. A v1 client could do nothing with a server

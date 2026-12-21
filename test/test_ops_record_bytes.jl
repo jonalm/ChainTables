@@ -1,7 +1,8 @@
 using Test
-using ChainTables: CBOR, MalformedRecordError, Ops, WriteBuilderError
+using ChainTables: CBOR, MalformedRecordError, Model, Ops, WriteBuilderError
 using ChainTables.Ops: Client, CreateTable, DropTable, Insert, Op, Record
 using SHA: sha256
+using TOML: TOML
 
 include("fixtures/records.jl")
 
@@ -14,6 +15,8 @@ const UNKNOWN_OP = Dict{String, Any}("op" => "nope", "table" => "t")
 const BOOL_INSERT = Dict{String, Any}(
     "op" => "insert", "table" => "t", "rows" => Any[Any[true]]
 )
+const FROZEN_RECORDS =
+    TOML.parsefile(joinpath(@__DIR__, "data", "frozen_records.toml"))["record"]
 const NEXT_MOVE = "the chain is dead beyond this slot. A new chain is the recovery."
 
 # The wire form of the slot 1 record with fields replaced, added, or (`nothing`) removed.
@@ -160,6 +163,34 @@ end
     genesis = record_at(0, Op[])
     @test Ops.decode_record(Ops.encode_record(genesis); slot = 0) == genesis
     @test isempty(decoded(changed(; slot = 0, prev_hash = nothing, ops = Any[])).ops)
+end
+
+# A red test here is a chain break (ADR-0006): fix the reader, never the file.
+@testset "a frozen record reads as it was written: $(frozen["name"])" for frozen in
+    FROZEN_RECORDS
+
+    bytes = hex2bytes(frozen["bytes"])
+    @test bytes2hex(Ops.transaction_hash(bytes)) == frozen["transaction_hash"]
+
+    record = Ops.decode_record(bytes; slot = frozen["slot"])
+    @test bytes2hex(record.chain_id) == frozen["chain_id"]
+    @test record.slot == frozen["slot"]
+    prev_hash = record.prev_hash === nothing ? nothing : bytes2hex(record.prev_hash)
+    @test prev_hash == get(frozen, "prev_hash", nothing)
+    @test bytes2hex(record.state_fingerprint) == frozen["state_fingerprint"]
+    @test record.comment == get(frozen, "comment", nothing)
+
+    client = frozen["client"]
+    @test record.client.host == get(client, "host", nothing)
+    @test record.client.user == get(client, "user", nothing)
+    @test record.client.lib == client["lib"]
+    @test record.client.julia == client["julia"]
+    @test record.client.time_ms == client["time_ms"]
+
+    @test ["$(Ops.op_name(op)) $(op.table)" for op in record.ops] == frozen["ops"]
+    content = Content()
+    Ops.apply!(content, record)
+    @test bytes2hex(Model.state_fingerprint(content)) == frozen["state_fingerprint"]
 end
 
 @testset "decode_record reads every optional field: host, user and comment" begin
