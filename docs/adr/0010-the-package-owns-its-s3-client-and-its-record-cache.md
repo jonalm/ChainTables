@@ -32,6 +32,33 @@ to S3 directly; the author a record carries comes through an internal
 *Amended by ADR-0046*: attachments are put and fetched by internal streaming
 dispatch, `upload_attachment(store, key, io)` and a GET to a file, not by new verbs.
 
+*Amended by #110*: **what every store must do**, the package's own and a user's.
+`test/fixtures/object_store_contract.jl` checks it over the in-memory store, the S3
+store and the gateway store. ADR-0016 has the rules of the conditional put, ADR-0040
+those of `cache_namespace`.
+
+1. An absent key is `nothing` from `fetch_object` and `stat_object`. An empty listing
+   is an empty vector.
+2. `put_object_if_absent` returns `created = false` only with `status = 412`, and the
+   key then holds the bytes it held before. Every other failure throws, a `409` too.
+3. A key just created is there for `fetch_object`, `stat_object` and `list_objects`
+   alike. Head discovery reads by stat (ADR-0012), so a GET alone is not enough.
+4. Bytes are copied at the seam: the caller may change the bytes it put, or the bytes
+   it fetched, and the object stays as it was.
+5. `stat_object` and `list_objects` report the same `ObjectMeta` for a key: the size of
+   the bytes, and the time of the put in whole seconds since the epoch.
+6. `list_objects` returns every key under the prefix, however many pages the store
+   answers in. The prefix is compared by bytes, so half of a code point matches.
+   `start_after` is exclusive, and compared by bytes. The order is not promised.
+7. A failed request throws `TransportError`, never `nothing` or an empty listing:
+   `status` is the response's, or `nothing` when no response came. A gateway's refusal
+   of a put is `WriteRefusedError` (ADR-0028). A put that may have written, and cannot
+   say so, throws `TransportError` with `status = nothing`: a client error to the put,
+   or another `ChainTablesError`, tells `commit!` that it wrote nothing (ADR-0045).
+
+A key is 1 to 1024 bytes, which is S3's rule. The port does not check it: a chain's
+prefix is at most 100 characters (ADR-0034), so no key of the package's own comes near.
+
 ## The chain decides a commit's outcome, not the HTTP status
 
 Issue #5 and issue #8 both named one constraint the hardest thing this decision
@@ -48,12 +75,15 @@ failure), and that read-back answers the whole question from chain state alone:
 | --- | --- |
 | our `transaction_hash` | success — only the acknowledgement was lost |
 | a different `transaction_hash` | lost the race; raise, carrying identity only |
-| nothing | the request never landed; retry, bounded (*amended by ADR-0045*: when the retries run out on a transport failure, `commit!` raises `CommitOutcomeUnknownError` naming the record; when every attempt was a `412` and the read-back found nothing, the put raises `RewrittenChainError`, from `commit!` and `create_chain` alike) |
+| nothing | not landed so far, so put again, bounded; never a verdict given to the caller (*amended by ADR-0045*: when the retries run out on a transport failure, `commit!` raises `CommitOutcomeUnknownError` naming the record; when every attempt was a `412` and the read-back found nothing, the put raises `RewrittenChainError`, from `commit!` and `create_chain` alike) |
 
 So the transport owes the protocol only *the PUT succeeded* or *it did not*, plus
 text for the error message. The read-back is promoted from a disambiguation to
 **the authority**. Owning the client means we get a real status anyway, and
-`PutOutcome` carries it — but nothing depends on it.
+`PutOutcome` carries it — but the outcome of a commit does not depend on it. (*Amended by
+#110*: the port does hold a store to it. `created = false` with any other status than
+`412` is an `ArgumentError` from `create_chain`, and the `cause` of a
+`CommitOutcomeUnknownError` from `commit!`.)
 
 No status protects against a transport that silently *drops* the
 `If-None-Match: *` header: that PUT simply succeeds and forks the chain. The
@@ -83,7 +113,10 @@ matches ADR-0006's call on the CBOR encoder.
 - **One request per port call.** The commit layer owns the retry loop, because
   the read-back above has to happen *between* attempts and only the commit layer
   can perform it. Retry on connect failure, timeout, `5xx`, `409` and `429`;
-  never on `412`, which is terminal; never on an auth `4xx`. (*Amended by
+  never on an auth `4xx`. (*Amended by #110*: this said "never on `412`, which is
+  terminal". A `412` whose read-back finds a record is terminal: ours is a commit,
+  another is a lost race. A `412` whose read-back finds nothing contradicts itself,
+  and is put again within the same bound, as the table above says.) (*Amended by
   ADR-0028*: `429` joined the set because a Lambda gateway throttles with it;
   S3 throttles with `503`, so a plain store is unchanged.)
 - **`409 Conflict` is a documented third outcome** of a conditional write — a

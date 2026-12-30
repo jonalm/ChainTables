@@ -99,10 +99,9 @@ end
         cache_namespace(s3_store(; endpoint = "http://localhost:9000"))
 end
 
-@testset "cache_namespace differs between two in-memory stores" begin
-    a, b = InMemoryObjectStore(), InMemoryObjectStore()
-    @test occursin(r"^mem-[0-9a-f]{8}$", @inferred cache_namespace(a))
-    @test cache_namespace(a) != cache_namespace(b)
+@testset "cache_namespace of an in-memory store is mem- and 8 hex digits" begin
+    namespace = @inferred cache_namespace(InMemoryObjectStore())
+    @test occursin(r"^mem-[0-9a-f]{8}$", namespace)
 end
 
 @testset "record_author reads USER, then USERNAME" begin

@@ -9,6 +9,9 @@ put never replaces a key, and a key just put can be fetched. Absent is `nothing`
 failure throws. A listing comes back shuffled, so a test that relies on its order
 fails; `modified` is whole seconds, so two puts can tie.
 
+Unlike S3 it takes any key (S3 refuses an empty one, and one over 1024 bytes), answers
+`409` only when `fault` throws it, and lists in one page.
+
 - `clock`: returns the whole seconds since the epoch that a put records.
 - `fault`: called as `fault(verb, key, :before)` before each request acts and as
   `fault(verb, key, :after)` after it. To simulate a failure, throw from it: at

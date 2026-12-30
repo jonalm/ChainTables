@@ -12,9 +12,10 @@ const TRANSPORT_NEXT_MOVES = Dict(
 Thrown when a request of an object store fails: its response has a status that the
 call does not expect, or no response came.
 
-`status` is `nothing` when no response came (a connect failure, a timeout). `url` leaves
-out the query of a presigned URL, which holds a signature. `detail` holds the text of
-the server's error, when it sent one.
+`status` is `nothing` when no response came (a connect failure, a timeout), or when a
+gateway took a put and the check that followed failed. `url` leaves out the query of a
+presigned URL, which holds a signature. `detail` holds the text of the server's error,
+when it sent one.
 """
 Base.@kwdef struct TransportError <: ChainTablesError
     method::String

@@ -156,7 +156,7 @@ memoized_author(memo::AuthorMemo) = memo.author
 # (ADR-0029). Else a mispaired bucket and gateway would commit into a bucket that
 # nobody reads. S3 is read-after-write consistent.
 function created_in_our_bucket(store::GatewayObjectStore, key::String, body)
-    held = fetch_object(store.s3, key)
+    held = fetch_after_put(store, key)
     held == body && return PutOutcome(true, 200)
     throw(
         GatewayMismatchError(;
@@ -164,6 +164,21 @@ function created_in_our_bucket(store::GatewayObjectStore, key::String, body)
             detail = "the gateway answered 200 created, and " * held_text(held, body),
         )
     )
+end
+
+# The gateway has written by now, so a check that fails is a put with no answer, and the
+# commit layer reads the slot back (ADR-0045). The failure's own type would say that
+# nothing was written.
+function fetch_after_put(store::GatewayObjectStore, key::String)
+    try
+        return fetch_object(store.s3, key)
+    catch e
+        e isa ChainTablesError || rethrow()
+        detail = "the gateway answered 200 created, and the check of the bucket " *
+            "failed: " * sprint(showerror, e)
+        url = store.function_url
+        throw(TransportError(; method = "PUT", url, status = nothing, detail))
+    end
 end
 
 held_text(::Nothing, body) = "the bucket does not hold the key"

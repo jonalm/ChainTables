@@ -81,7 +81,7 @@ Thrown when `commit!` stops after the put of its record began, so that the failu
 not say whether the commit happened.
 
 `transaction_hash` is the hash of the record it put at `slot`. `landed` is `true` when
-the record is known to be in the chain and only the local copy's head was not written,
+the record is known to be in the chain and only the write of the local copy's head failed,
 and `nothing` when that is not known. `cause` is the failure.
 """
 Base.@kwdef struct CommitOutcomeUnknownError <: ChainTablesError

@@ -3,7 +3,7 @@
 # `Chain` is the only way to see what was built.
 using Test
 using ChainTables: Chain, Credentials, GatewayMismatchError, GatewayObjectStore,
-    PutOutcome, TransportError, UnsupportedStoreError, WriteRefusedError, create_chain,
+    TransportError, UnsupportedStoreError, WriteRefusedError, create_chain,
     fetch_object, list_objects, put_object_if_absent, record_author, stat_object
 
 include("fixtures/s3_server.jl")
@@ -230,15 +230,6 @@ end
     )
     fragment = "the call was `create_chain`\n  endpoint = $endpoint"
     @test_throws UnsupportedStoreError fragment create_chain(chain)
-end
-
-@testset "put_object_if_absent through a gateway creates a slot only once" begin
-    with_gateway() do world
-        store = gateway_store(world)
-        @test put_record(store) == PutOutcome(true, 200)
-        @test put_record(store; bytes = gwtest_record(ALICE)) == PutOutcome(false, 412)
-        @test world.s3.objects[KEY] == RECORD
-    end
 end
 
 @testset "put_object_if_absent through a gateway sends a PUT signed for lambda" begin

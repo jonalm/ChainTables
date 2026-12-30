@@ -42,7 +42,7 @@ end
 struct FaultPlan
     precheck_times_out::Bool    # the fetch of the head's own slot fails
     puts::Vector{Symbol}        # one event per put attempt; attempts past the end are :ok
-    readbacks::Vector{Symbol}   # one event per read-back; :ok or :timeout
+    readbacks::Vector{Symbol}   # one event per read-back; :ok, :timeout or :forbidden
     rival_before_put::Int       # the put attempt a rival lands just before; 0: none
     head_unwritable::Bool
 end
@@ -114,13 +114,16 @@ function expected_put!(model::ChainModel, plan::CommitPlan, slot::Integer)
         event = get(faults.puts, attempt, :ok)
         event === :crash_before && return unknown(slot, nothing, :SimulatedCrash)
         refusal = get(REFUSED_STATUS, event, nothing)
-        refusal === nothing || return outcome(:transport, slot, refusal)
+        # ADR-0045: a refusal speaks for its own put; an earlier one may still land.
+        _is_refused = refusal !== nothing
+        (_is_refused && attempt > 1) && return unknown(slot, nothing, :TransportError)
+        _is_refused && return outcome(:transport, slot, refusal)
         _is_created = top_slot(model) < slot && !haskey(RETRIED_STATUS, event)
         _is_created && land!(model, plan.client, plan.write; head = slot - 1)
         event === :crash_after && return unknown(slot, nothing, :SimulatedCrash)
         _is_created && event === :ok && return expected_head_write!(model, plan, slot)
         n_readbacks += 1
-        _is_lost = get(faults.readbacks, n_readbacks, :ok) === :timeout
+        _is_lost = get(faults.readbacks, n_readbacks, :ok) !== :ok
         _is_lost && return unknown(slot, nothing, :TransportError)
         _is_ours = holds(model, slot, plan.write.comment)
         _is_ours && return expected_head_write!(model, plan, slot)
@@ -207,7 +210,7 @@ end
 function random_faults(rng::AbstractRNG)
     rand(rng) < 0.35 && return NO_FAULTS
     puts = random_puts(rng)
-    readbacks = rand(rng) < 0.2 ? [:timeout] : Symbol[]
+    readbacks = rand(rng) < 0.2 ? [rand(rng, (:timeout, :forbidden))] : Symbol[]
     rival_before_put = rand(rng) < 0.3 ? rand(rng, 1:2) : 0
     return FaultPlan(rand(rng) < 0.05, puts, readbacks, rival_before_put, rand(rng) < 0.1)
 end

@@ -116,6 +116,10 @@ state was in flux (a concurrent delete). Collapsing the two into one "conflict" 
 would be a bug: retrying a 412 loops forever, and rebasing on a 409 discards work
 needlessly.
 
+> **Superseded for ChainTables** by ADR-0010 and ADR-0045. A `412` is not a settled loss
+> until the slot is read back: it may hold the writer's own record. With a record there
+> the `412` is terminal; with nothing there the put is issued again, bounded.
+
 ### Cost
 
 **[G]** Conditional writes carry no premium, but **failed requests are still billed**:

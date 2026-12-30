@@ -8,9 +8,11 @@ Create the chain at `chain`'s bucket and prefix and return
 It writes the genesis record, with no ops, to slot 0, and nothing else writes that
 slot. It returns no local copy: `open` and `sync!` build one.
 
-Throws `LostRaceError` when a chain is there already; the put is never retried. Throws
-`UnsupportedStoreError` for a store that is not AWS S3 on a chain without
-`assume_first_writer_wins`, and `WriteRefusedError` when a gateway refuses the slot.
+Throws `LostRaceError` when a chain is there already; the put is not issued again.
+Throws `RewrittenChainError` when the store refuses every put as existing (`412`) and
+slot 0 is empty, `UnsupportedStoreError` for a store that is not AWS S3 on a chain
+without `assume_first_writer_wins`, and `WriteRefusedError` when a gateway refuses the
+slot.
 
 Examples: test/test_create_chain_examples.jl
 """

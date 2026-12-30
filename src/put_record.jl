@@ -11,25 +11,34 @@ const MALFORMED_WINNER = "the record in the slot is malformed, so its chain id i
 # the read-back after a lost acknowledgement. Returns the other record's bytes when
 # another record holds the slot. The read-back decides, never the status: it asks the
 # store, past the record cache, after every put that did not create the key, and what
-# it finds is cached. A failure that may be retried is thrown once the attempts are
-# spent; any other failure is thrown at once.
-function put_record(chain::Chain, chain_id, slot, bytes)
+# it finds is cached.
+#
+# A failure leaves the outcome unknown unless it says that the record was not written
+# (ADR-0045), and `unknown(failure)` is then the exception thrown: `commit!` names its
+# record in it, and `create_chain` throws the failure as it is.
+function put_record(chain::Chain, chain_id, slot, bytes; unknown = identity)
     key = slot_key(chain, slot)
-    failure = nothing
+    open_failure = nothing  # of the last put that may still land
     for attempt in 1:PUT_ATTEMPTS
-        attempt == 1 || sleep(PUT_BACKOFF_SECONDS[attempt - 1])
         try
+            attempt == 1 || sleep(PUT_BACKOFF_SECONDS[attempt - 1])
             put_creates(chain, chain_id, slot, bytes) && return nothing
         catch e
-            e isa TransportError || rethrow()
-            is_retryable(e) || rethrow()
-            failure = e
+            e isa Exception || rethrow()
+            _is_unwritten = open_failure === nothing && is_put_refusal(e)
+            _is_unwritten && rethrow()
+            is_retryable(e) || throw(unknown(e))
+            open_failure = e
         end
-        found = fetch_object(chain.store, key)
-        found === nothing || return read_back(chain, key, bytes, found)
+        try
+            found = fetch_object(chain.store, key)
+            found === nothing || return read_back(chain, key, bytes, found)
+        catch e
+            e isa Exception || rethrow()
+            throw(unknown(e))
+        end
     end
-    # The last failure of the transport, kept over the read-backs that found nothing.
-    failure === nothing || throw(failure)
+    open_failure === nothing || throw(unknown(open_failure))
     throw(
         RewrittenChainError(;
             chain.bucket, chain.prefix, chain_id, slot,
@@ -38,6 +47,21 @@ function put_record(chain::Chain, chain_id, slot, bytes)
         )
     )
 end
+
+# Whether a failure of a put says that this put wrote nothing. ChainTables' own errors
+# do: a gateway's refusal, a gateway that fills another bucket, a login that expired
+# before the put was sent. A store that may have written throws none of them (ADR-0010).
+is_put_refusal(::ChainTablesError) = true
+
+# So does a client error that is not retried, if the put is what it answers: a store may
+# read after it wrote, and a `403` there says nothing of the write.
+function is_put_refusal(e::TransportError)
+    status = e.status
+    return e.method == "PUT" && status !== nothing && 400 <= status < 500 &&
+        !is_retryable(e)
+end
+
+is_put_refusal(::Exception) = false
 
 # One conditional put: `true` when it created the key, `false` for a `412`. A gateway's
 # refusal is thrown again with the chain and the slot that the write was for.
