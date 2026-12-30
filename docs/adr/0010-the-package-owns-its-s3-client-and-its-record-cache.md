@@ -32,6 +32,31 @@ to S3 directly; the author a record carries comes through an internal
 *Amended by ADR-0046*: attachments are put and fetched by internal streaming
 dispatch, `upload_attachment(store, key, io)` and a GET to a file, not by new verbs.
 
+*Amended by #110*: **what every store must do**, the package's own and a user's.
+`test/fixtures/object_store_contract.jl` checks it over the in-memory store, the S3
+store and the gateway store. ADR-0016 has the rules of the conditional put, ADR-0040
+those of `cache_namespace`.
+
+1. An absent key is `nothing` from `fetch_object` and `stat_object`. An empty listing
+   is an empty vector.
+2. `put_object_if_absent` returns `created = false` only with `status = 412`, and the
+   key then holds the bytes it held before. Every other failure throws, a `409` too.
+3. A key just created is there for `fetch_object`, `stat_object` and `list_objects`
+   alike. Head discovery reads by stat (ADR-0012), so a GET alone is not enough.
+4. Bytes are copied at the seam: the caller may change the bytes it put, or the bytes
+   it fetched, and the object stays as it was.
+5. `stat_object` and `list_objects` report the same `ObjectMeta` for a key: the size of
+   the bytes, and the time of the put in whole seconds since the epoch.
+6. `list_objects` returns every key under the prefix, however many pages the store
+   answers in. The prefix is compared by bytes, so half of a code point matches.
+   `start_after` is exclusive, and compared by bytes. The order is not promised.
+7. A failed request throws `TransportError`, never `nothing` or an empty listing:
+   `status` is the response's, or `nothing` when no response came. A gateway's refusal
+   of a put is `WriteRefusedError` (ADR-0028).
+
+A key is 1 to 1024 bytes, which is S3's rule. The port does not check it: a chain's
+prefix is at most 100 characters (ADR-0034), so no key of the package's own comes near.
+
 ## The chain decides a commit's outcome, not the HTTP status
 
 Issue #5 and issue #8 both named one constraint the hardest thing this decision

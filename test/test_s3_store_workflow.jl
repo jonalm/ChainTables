@@ -2,7 +2,7 @@
 # The cases on its URL and on what counts as AWS read its fields and call `is_aws`,
 # since no request shows them without the network.
 using Test
-using ChainTables: ChainTables, Chain, Credentials, ObjectMeta, PutOutcome,
+using ChainTables: ChainTables, Chain, Credentials, ObjectMeta,
     TransportError, UnsupportedStoreError, column!, commit!, create_chain, create_table!,
     fetch_object, head, insert_rows!, list_objects, open, primary_key!,
     put_object_if_absent, stat_object, sync!, table, write_builder
@@ -168,19 +168,6 @@ end
         "endpoint = \"https://minio.local:9000\", path_style = true)"
 end
 
-@testset "put_object_if_absent creates a key once and never replaces it" begin
-    with_session_server() do server
-        store = s3_store(server; credentials = SESSION_CREDENTIALS)
-        @test fetch_object(store, KEY) === nothing
-        @test stat_object(store, KEY) === nothing
-        @test put_object_if_absent(store, KEY, b"record one") == PutOutcome(true, 200)
-        @test put_object_if_absent(store, KEY, b"record two") == PutOutcome(false, 412)
-        @test fetch_object(store, KEY) == b"record one"
-        @test server.objects[KEY] == b"record one"
-        @test stat_object(store, KEY).size == 10
-    end
-end
-
 @testset "put_object_if_absent signs If-None-Match and the session token" begin
     with_session_server() do server
         store = s3_store(server; credentials = SESSION_CREDENTIALS)
@@ -240,15 +227,6 @@ end
         @test ObjectMeta("p/000000000002", 5, 1255369800) in listed
         @test [meta.key for meta in list_objects(store, "q/")] == ["q/x&y<z"]
         @test isempty(list_objects(store, "z"))
-    end
-end
-
-@testset "list_objects lists only keys after start_after" begin
-    with_plain_server() do server
-        store = s3_store(server)
-        foreach(slot -> put_object_if_absent(store, "p/00$slot", b"x"), 1:3)
-        @test [meta.key for meta in list_objects(store, "p/"; start_after = "p/001")] ==
-            ["p/002", "p/003"]
     end
 end
 

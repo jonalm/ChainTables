@@ -17,8 +17,9 @@ abstract type AbstractObjectStore end
 What `put_object_if_absent` reports. `created` is `true` when the key did not exist and
 now holds the bytes, and `false` only for a `412 Precondition Failed`.
 
-`status` is the HTTP status that the transport saw. Nothing in the protocol depends on
-it: the read-back of the slot decides the outcome of a commit.
+`status` is the HTTP status that the transport saw. `created = false` must carry
+`status = 412`: `commit!` and `create_chain` refuse any other with `ArgumentError`.
+After a `412` the bytes in the slot decide the outcome of a commit, not the status.
 
 Examples: test/test_object_store_examples.jl
 """
@@ -48,7 +49,10 @@ end
 
 Return the bytes of the object at `key`, or `nothing` when no such key exists.
 
-One request, with no retry inside. A failure throws; it never returns `nothing`.
+The bytes are the caller's own to change. One request, with no retry inside.
+
+A failed request throws `TransportError`, with the response's `status`, or `nothing`
+when no response came. It never returns `nothing`.
 
 Examples: test/test_object_store_examples.jl
 """
@@ -59,8 +63,12 @@ function fetch_object end
 
 Create `key` with `bytes` if and only if no such key exists, and return a `PutOutcome`.
 
-The outcome has `created = false` only for a `412`. A `409` and every other failure
-throw. The store never replaces an existing key. This is the only verb that writes.
+The outcome has `created = false` only for a `412`, and then `status = 412`. The store
+never replaces an existing key. This is the only verb that writes.
+
+Every other failed request throws `TransportError`, with the response's `status`, or
+`nothing` when no response came. `commit!` and `create_chain` put again after no
+response, a `409`, a `429` or a `5xx`. They retry no other exception.
 
 Examples: test/test_object_store_examples.jl
 """
@@ -71,7 +79,10 @@ function put_object_if_absent end
 
 Return the `ObjectMeta` of `key`, or `nothing` when no such key exists.
 
-One request. A failure throws.
+One request, with no retry inside.
+
+A failed request throws `TransportError`, with the response's `status`, or `nothing`
+when no response came. It never returns `nothing`.
 
 Examples: test/test_object_store_examples.jl
 """
@@ -83,7 +94,10 @@ function stat_object end
 Return the `ObjectMeta` of every object whose key starts with `prefix`, compared by
 bytes.
 
-The order is not promised. An empty listing is an empty vector. A failure throws.
+The order is not promised. An empty listing is an empty vector.
+
+A failed request throws `TransportError`, with the response's `status`, or `nothing`
+when no response came.
 
 - `start_after`: only keys that sort after it, in byte order.
 

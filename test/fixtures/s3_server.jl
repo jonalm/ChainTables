@@ -323,13 +323,19 @@ function s3test_list(s::S3TestServer, request)
     prefix = get(query, "prefix", "")
     after = get(query, "start-after", "")
     # S3 lists in byte order, and a String compares by bytes.
-    _is_listed = key -> startswith(key, prefix) && key > after
+    _is_listed = key -> s3test_has_prefix(key, prefix) && key > after
     listed = sort!(filter(_is_listed, collect(keys(s.objects))))
     from = parse(Int, get(query, "continuation-token", "1"))
     page = listed[from:min(end, from + s.page_size - 1)]
     next = from + s.page_size <= length(listed) ? from + s.page_size : nothing
     xml = s3test_listing_xml(s, prefix, page, next)
     return (200, ["content-type" => "application/xml"], Vector{UInt8}(xml))
+end
+
+# By bytes: `startswith` refuses a prefix that ends inside a code point.
+function s3test_has_prefix(key, prefix)
+    n = ncodeunits(prefix)
+    return ncodeunits(key) >= n && codeunits(key)[1:n] == codeunits(prefix)
 end
 
 function s3test_listing_xml(s::S3TestServer, prefix, page, next)

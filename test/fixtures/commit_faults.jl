@@ -1,3 +1,19 @@
+# The simulated store and clients of the commit protocol, held against the reference model
+# of commit_model.jl. What can go wrong, each fault named as the plans name it:
+#
+# - `puts`, one per attempt of the conditional put:
+#   - `:ok`: the put arrives and is answered, with a `412` when the slot is taken.
+#   - `:timeout`, `:unavailable`, `:conflict`, `:throttled` (`RETRIED_STATUS`): it never
+#     arrives, and is reported as no response, `503`, `409` or `429`.
+#   - `:forbidden`, `:bad_request` (`REFUSED_STATUS`): it is refused with `403` or `400`.
+#   - `:lost_ack`: it arrives, and no response comes back.
+#   - `:crash_before`, `:crash_after`: the client dies before it arrives, or after.
+# - `readbacks`, one per read-back of the slot: `:ok`, or `:timeout`, with no response.
+# - `rival_before_put`: another client's record lands just before that attempt.
+# - `precheck_times_out`: the fetch of the head's own slot has no response.
+# - `head_unwritable`: the record is put, and the head of the local copy is not written.
+# - A `SyncPlan`'s `fault`: one stat or fetch of a `sync!` has no response.
+# - A `RestartPlan`: the client drops its copy unclosed and opens it again.
 using ChainTables: ChainTables, Chain, ChainTablesError, CommitOutcomeUnknownError,
     LostRaceError, StaleHeadError, TransactionHash, TransportError
 using ChainTables.Testing: InMemoryObjectStore

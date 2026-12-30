@@ -1,6 +1,6 @@
 using Test
 using ChainTables: ChainTables, AbstractObjectStore, AttachmentChangedError, ObjectMeta,
-    PutOutcome, attachment, fetch_object, list_objects, put_attachment,
+    attachment, fetch_object, list_objects, put_attachment,
     put_object_if_absent, stat_object
 using ChainTables.Testing: InMemoryObjectStore
 
@@ -8,8 +8,7 @@ include("fixtures/attachments.jl")
 include("fixtures/chain_copies.jl")
 
 const KEY = "p/000000000000"
-const KEYS = ["p/" * lpad(i, 12, '0') for i in 0:39]
-const LISTED = [KEYS; "p/_reserved"]
+const LISTED = ["p/" * lpad(i, 12, '0') for i in 0:39]
 
 # A fault hook that throws `message` at `phase` of each request of `verb`.
 function failing_at(verb, phase, message)
@@ -18,47 +17,16 @@ end
 
 function stored_with_keys(seed)
     store = InMemoryObjectStore(; seed)
-    foreach(key -> put_object_if_absent(store, key, b""), [LISTED; "q/000000000000"])
-    put_object_if_absent(store, "é/000000000000", b"")
+    foreach(key -> put_object_if_absent(store, key, b""), LISTED)
     return store
 end
 
-function listed_keys(store, prefix; keywords...)
-    return [meta.key for meta in list_objects(store, prefix; keywords...)]
-end
+listed_keys(store, prefix) = [meta.key for meta in list_objects(store, prefix)]
 
 @testset "Testing holds the in-memory store and nothing else" begin
     @test names(ChainTables.Testing) == [:InMemoryObjectStore, :Testing]
     @test Base.isexported(ChainTables.Testing, :InMemoryObjectStore) == false
     @test @inferred(InMemoryObjectStore()) isa AbstractObjectStore
-end
-
-@testset "put_object_if_absent on the in-memory store creates a key once" begin
-    store = InMemoryObjectStore()
-    @test put_object_if_absent(store, KEY, b"first") == PutOutcome(true, 200)
-    @test fetch_object(store, KEY) == b"first"
-    @test put_object_if_absent(store, KEY, b"second") == PutOutcome(false, 412)
-    @test fetch_object(store, KEY) == b"first"
-end
-
-@testset "put_object_if_absent on the in-memory store keeps its own copy of the bytes" begin
-    store = InMemoryObjectStore()
-    input = UInt8[1, 2, 3]
-    put_object_if_absent(store, KEY, input)
-    input[1] = 9
-    fetched = fetch_object(store, KEY)
-    @test fetched == UInt8[1, 2, 3]
-    fetched[2] = 9
-    @test fetch_object(store, KEY) == UInt8[1, 2, 3]
-end
-
-@testset "fetch_object on the in-memory store tells absent from a failure" begin
-    store = InMemoryObjectStore()
-    @test fetch_object(store, KEY) === nothing
-    @test stat_object(store, KEY) === nothing
-    store.fault = failing_at(:fetch_object, :before, "simulated failure")
-    @test_throws ErrorException "simulated failure" fetch_object(store, KEY)
-    @test stat_object(store, KEY) === nothing
 end
 
 @testset "put_object_if_absent on the in-memory store lands before a lost answer" begin
@@ -81,32 +49,10 @@ end
     @test stat_object(store, "p/c").modified == 1_700_000_001
 end
 
-@testset "InMemoryObjectStore's default clock is whole seconds since the epoch" begin
-    store = InMemoryObjectStore()
-    before = floor(Int64, time())
-    put_object_if_absent(store, KEY, b"x")
-    @test before <= stat_object(store, KEY).modified <= floor(Int64, time())
-end
-
-@testset "list_objects on the in-memory store lists a prefix, never in order" begin
+@testset "list_objects on the in-memory store is never in order" begin
     store = stored_with_keys(7)
     @test sort(listed_keys(store, "p/")) == LISTED
     @test listed_keys(store, "p/") != LISTED
-    @test length(list_objects(store, "")) == 43
-    @test isempty(list_objects(store, "z"))
-end
-
-@testset "list_objects on the in-memory store compares start_after by bytes" begin
-    store = stored_with_keys(7)
-    tail = sort(listed_keys(store, "p/"; start_after = "p/000000000037"))
-    @test tail == ["p/000000000038", "p/000000000039", "p/_reserved"]
-    @test isempty(list_objects(store, "p/"; start_after = "p/_reserved"))
-end
-
-@testset "list_objects on the in-memory store matches half of a code point" begin
-    store = stored_with_keys(7)
-    @test listed_keys(store, String([0xc3])) == ["é/000000000000"]
-    @test isempty(list_objects(store, "e"))
 end
 
 @testset "list_objects on the in-memory store repeats an order for one seed" begin
