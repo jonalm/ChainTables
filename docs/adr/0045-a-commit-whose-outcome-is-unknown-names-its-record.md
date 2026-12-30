@@ -31,6 +31,32 @@ slot empty.
 A failed head write is the same type with `landed = true`: the record is in the
 chain, the next `sync!` applies it.
 
+*Amended by #110*: **how a commit ends**, once its put began. After a put that did not
+create the key, for whatever reason, unless the failure says that the record was not
+written, the slot is read back, and what it holds decides:
+
+| The read-back finds | The commit |
+| --- | --- |
+| our `transaction_hash` | committed |
+| another `transaction_hash` | lost the race: `LostRaceError` |
+| nothing | not landed so far: put again, bounded |
+| no answer: the read-back failed | outcome unknown, `landed = nothing` |
+
+- **A `412` whose read-back finds a record is terminal.** The put is not issued again,
+  whichever record it is. A `412` alone is not a verdict: a put reported as timed out
+  can land late, and the next attempt then gets a `412` for our own record.
+- **An empty slot means "try again", never "not committed".** Once the attempts are
+  spent the caller gets one of two answers. If any attempt ended in a 5xx, a 409, a 429
+  or no response, the outcome is unknown, since that put may still land. If every
+  attempt was a `412` with nothing in the slot, the store contradicts itself, and that
+  is `RewrittenChainError`.
+- **Anything else after the put began that is not proven unwritten is unknown**, and
+  carries the chain id, the slot, our transaction hash and `landed`: `true` when the
+  record is in the chain and only the head was not written, else `nothing`. It is
+  never `false`: a record known not to be written has an error of its own.
+
+How many attempts, and how long between them, is not part of the rule.
+
 ## Considered options
 
 - **Return the hash on success only, raise the raw failure.** The hash is then lost

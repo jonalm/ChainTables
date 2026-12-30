@@ -1,5 +1,5 @@
-using ChainTables: ChainTables, AbstractObjectStore, Ops, PutOutcome, fetch_object,
-    stat_object
+using ChainTables: ChainTables, AbstractObjectStore, Ops, PutOutcome, TransportError,
+    fetch_object, stat_object
 using ChainTables.Testing: InMemoryObjectStore
 
 # A store that implements nothing.
@@ -71,6 +71,24 @@ function (fault::FaultAt)(verb, key, phase)
     verb === fault.verb && phase === fault.phase || return nothing
     fault.key === nothing || fault.key == key || return nothing
     fault.action()
+    return nothing
+end
+
+# A fault hook of `InMemoryObjectStore`: the first put times out and its key reads as
+# absent, until the bytes land just before the next put.
+mutable struct LatePut
+    const store::InMemoryObjectStore
+    in_flight::Union{Nothing, Vector{UInt8}}
+end
+
+function (fault::LatePut)(verb, key, phase)
+    verb === :put_object_if_absent || return nothing
+    if phase === :after && fault.in_flight === nothing
+        fault.in_flight = pop!(fault.store.objects, key)
+        throw(TransportError(; method = "PUT", url = key, status = nothing))
+    elseif phase === :before && fault.in_flight !== nothing
+        plant!(fault.store, key, fault.in_flight)
+    end
     return nothing
 end
 

@@ -190,7 +190,7 @@ and what differs is who that person is:
 | `"no_mint_route"` | the gateway predates attachments (*added by ADR-0046*) | ask the operator to redeploy it |
 
 The other gateway statuses map onto ADR-0010's retry loop without a new rule:
-`412` is a lost race as today, `409` and `5xx` (including Lambda's own 502 and
+`412` goes to the read-back, as on a plain bucket (ADR-0045), `409` and `5xx` (including Lambda's own 502 and
 504) are `TransportError` and retried, `400` and `413` are `TransportError` not
 retried, carrying the gateway's code and message. **`429` joins the retryable
 set for every store**: Lambda throttles with it, S3 throttles with `503`, so

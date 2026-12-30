@@ -37,10 +37,10 @@ files, or it does not.
   cost the first version recorded — a second process blocking for the duration
   of a PUT — is gone. The single-machine concurrency question inherits
   ADR-0023's sweep instead.
-- **Idempotent recovery still reads the slot back.** ADR-0002's `412` handling
+- **Idempotent recovery still reads the slot back.** ADR-0010's read-back
   — fetch the slot, compare `transaction_hash` — decides whether to write the
-  head (lost acknowledgement, our record is there) or stop and raise (lost
-  race).
+  head (lost acknowledgement, our record is there), stop and raise (lost
+  race), or put again (the slot is empty; ADR-0045 says how that ends).
 - **The window between PUT and head write is ADR-0014's orphan**: our record is
   in the chain at slot `n`, the copy is at `n-1`, and the next `sync!` applies it
   as an ordinary record and finds its table files already present.

@@ -1,6 +1,6 @@
 using Test
-using ChainTables: ChainTables, CommitOutcomeUnknownError, Ops, TransactionHash,
-    TransportError, WriteBuilderError, commit!, commit_log, delete_rows!, head,
+using ChainTables: ChainTables, CommitOutcomeUnknownError, Ops, RewrittenChainError,
+    TransactionHash, TransportError, WriteBuilderError, commit!, commit_log, delete_rows!, head,
     insert_rows!, sync!, write_builder
 
 include("fixtures/chain_copies.jl")
@@ -77,6 +77,37 @@ end
         @test err.value.landed === nothing
         @test n_puts(store, 2) == 4
         @test on_disk(local_copy) == before
+    end
+end
+
+@testset "a 412 for the commit's own record, landed late, is a commit" begin
+    with_samples_copy() do local_copy
+        store = local_copy.chain.store
+        store.fault = LatePut(store, nothing)
+        committed = commit_sample!(local_copy, 3)
+        @test committed.slot == 2
+        @test committed.transaction_hash == stored_hash(store, 2)
+        @test head(local_copy).slot == 2
+        @test isequal(sample_rows(local_copy), THREE_SAMPLES)
+    end
+end
+
+@testset "a commit refused by 412 while its slot stays empty is a rewritten chain" begin
+    with_samples_copy() do local_copy
+        store = local_copy.chain.store
+        dir = dirname(local_copy.path)
+        phantom = chain_in(dir; store = Phantom412Store(store))
+        with_copy_beside(local_copy, "two"; chain = phantom) do second
+            sync!(second)
+            before = on_disk(second)
+            w = sample_builder(second, 3)
+            refused = "the put to p/000000000002 was refused as existing (412)"
+            e = (@test_throws RewrittenChainError refused commit!(w)).value
+            @test (e.bucket, e.prefix, e.slot) == ("bkt", "p", 2)
+            @test e.chain_id == bound_chain_id(local_copy)
+            @test !haskey(store.objects, slot_key(2))
+            @test on_disk(second) == before
+        end
     end
 end
 

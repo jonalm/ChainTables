@@ -33,7 +33,7 @@ binding writes its own messages, naming its own functions.
 | `FingerprintMismatchError` | `fingerprint_mismatch`: `path`, `chain_id`, `slot`, `expected`, `computed` (fingerprints), `record_client`, `this_client` (the record's `client` map and this client's own, as ADR-0006 defines it) | apply, commit pre-check, verify | `repair!(copy)` |
 | `DivergenceError` | `divergence`: `path`, `chain_id`, `slot`, `expected`, `computed` (fingerprints), `tables` | repair | this machine cannot reproduce the chain |
 | `UnsupportedStoreError` | `unsupported_store`: `endpoint` | commit, create_chain | use AWS, or set `assume_first_writer_wins` |
-| `RewrittenChainError` | `rewritten_chain`: `path`, `bucket`, `prefix`, `chain_id`, `slot`, `expected`, `found` (transaction hashes) | sync, commit, create_chain, repair, commit_log, as_of, slot_at: any fetch whose bytes contradict what the copy applied | stop; the bucket was written from outside the protocol |
+| `RewrittenChainError` | `rewritten_chain`: `path`, `bucket`, `prefix`, `chain_id`, `slot`, `expected`, `found` (transaction hashes) | sync, commit, create_chain, repair, commit_log, as_of, slot_at: any fetch whose bytes contradict what the copy applied; from commit and create_chain also a put refused as existing (`412`) at every attempt while the slot reads empty (ADR-0045) | stop; the bucket was written from outside the protocol |
 | `ChainNotFoundError` | `chain_not_found`: `bucket`, `prefix` | sync, as_of, slot_at | wrong bucket or prefix, **or** a truncated chain |
 | `NotALocalCopyError` | `not_a_local_copy`: `path`, `file`, `reason` | open | this file is not ours |
 | `LayoutVersionError` | `layout_version`: `path`, `file` | open | a newer client wrote it; rebuild, or upgrade |

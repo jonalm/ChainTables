@@ -73,12 +73,14 @@ failure), and that read-back answers the whole question from chain state alone:
 | --- | --- |
 | our `transaction_hash` | success — only the acknowledgement was lost |
 | a different `transaction_hash` | lost the race; raise, carrying identity only |
-| nothing | the request never landed; retry, bounded (*amended by ADR-0045*: when the retries run out on a transport failure, `commit!` raises `CommitOutcomeUnknownError` naming the record; when every attempt was a `412` and the read-back found nothing, the put raises `RewrittenChainError`, from `commit!` and `create_chain` alike) |
+| nothing | not landed so far, so put again, bounded; never a verdict given to the caller (*amended by ADR-0045*: when the retries run out on a transport failure, `commit!` raises `CommitOutcomeUnknownError` naming the record; when every attempt was a `412` and the read-back found nothing, the put raises `RewrittenChainError`, from `commit!` and `create_chain` alike) |
 
 So the transport owes the protocol only *the PUT succeeded* or *it did not*, plus
 text for the error message. The read-back is promoted from a disambiguation to
 **the authority**. Owning the client means we get a real status anyway, and
-`PutOutcome` carries it — but nothing depends on it.
+`PutOutcome` carries it — but the outcome of a commit does not depend on it. (*Amended by
+#110*: the port does hold a store to it: `created = false` with any other status than
+`412` is refused with `ArgumentError`.)
 
 No status protects against a transport that silently *drops* the
 `If-None-Match: *` header: that PUT simply succeeds and forks the chain. The
@@ -108,7 +110,10 @@ matches ADR-0006's call on the CBOR encoder.
 - **One request per port call.** The commit layer owns the retry loop, because
   the read-back above has to happen *between* attempts and only the commit layer
   can perform it. Retry on connect failure, timeout, `5xx`, `409` and `429`;
-  never on `412`, which is terminal; never on an auth `4xx`. (*Amended by
+  never on an auth `4xx`. (*Amended by #110*: this said "never on `412`, which is
+  terminal". A `412` whose read-back finds a record is terminal: ours is a commit,
+  another is a lost race. A `412` whose read-back finds nothing contradicts itself,
+  and is put again within the same bound, as the table above says.) (*Amended by
   ADR-0028*: `429` joined the set because a Lambda gateway throttles with it;
   S3 throttles with `503`, so a plain store is unchanged.)
 - **`409 Conflict` is a documented third outcome** of a conditional write — a

@@ -64,7 +64,8 @@ end
 
 Thrown when the bucket contradicts what the local copy has applied: a slot holds a
 record of another hash, an applied slot is absent, or a record names a parent that the
-copy does not hold.
+copy does not hold. `commit!` and `create_chain` also throw it when the store refuses
+every put as existing (`412`) and the slot is empty each time it is read.
 
 `expected` is the hash the copy holds and `found` the hash fetched, `nothing` when the
 slot was absent. For a wrong parent, both are hashes of the parent, not of the slot.
