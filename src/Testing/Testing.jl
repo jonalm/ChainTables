@@ -6,7 +6,7 @@ module Testing
 
 using SHA: sha256
 using ..ChainTables: ChainTables, AbstractObjectStore, AttachmentChangedError,
-    AttachmentUpload, ObjectMeta, PutOutcome, startswith_bytes
+    AttachmentUpload, ObjectMeta, PutOutcome
 
 public InMemoryObjectStore
 

@@ -216,7 +216,7 @@ end
     end
 end
 
-@testset "list_objects lists a prefix, by bytes, with keys unescaped" begin
+@testset "list_objects lists a prefix, with keys unescaped" begin
     with_plain_server() do server
         store = s3_store(server)
         keys = ["p/000000000001", "p/000000000002", "p/a b", "q/x&y<z"]
