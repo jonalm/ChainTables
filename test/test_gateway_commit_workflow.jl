@@ -1,7 +1,7 @@
 # `create_chain` and `commit!` through the loopback gateway into the loopback S3, with the
 # author from the STS double. The store is built directly, to point it at the doubles.
 using Test
-using ChainTables: ChainTables, Chain, GatewayMismatchError, Ops, WriteBuilderError,
+using ChainTables: ChainTables, Chain, CommitOutcomeUnknownError, GatewayMismatchError, Ops, WriteBuilderError,
     WriteRefusedError, column!, commit!, create_chain, create_table!, head, insert_rows!,
     primary_key!, sync!, table, write_builder
 
@@ -162,6 +162,18 @@ end
         @test done.slot == 2
         @test gateway_puts(setup.world) == 3
         @test decoded(setup.world, SLOT_2, 2).client.user == ALICE
+    end
+end
+
+@testset "commit! through a gateway is unknown when S3 refuses the check of a 200" begin
+    with_gateway_copy() do (; world, local_copy)
+        world.s3.respond = request ->
+        request.method == "GET" && endswith(request.path, SLOT_2) ?
+            (403, [], s3test_error("AccessDenied", "Access Denied")) : nothing
+        w = notes_builder(local_copy, 2, "landed")
+        e = (@test_throws CommitOutcomeUnknownError "AccessDenied" commit!(w)).value
+        @test (e.slot, e.landed) == (2, nothing)
+        @test e.transaction_hash == Ops.transaction_hash(world.s3.objects[SLOT_2])
     end
 end
 

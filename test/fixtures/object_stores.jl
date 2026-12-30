@@ -12,16 +12,23 @@ end
 
 ChainTables.cache_namespace(store::NamedStore) = store.namespace
 
-# A store whose put always answers `412` while nothing is ever there.
+# A store whose put always answers `created = false`, with a `412` or another status,
+# while nothing is ever there.
 struct Phantom412Store <: AbstractObjectStore
     inner::InMemoryObjectStore
+    status::Int
 end
+
+Phantom412Store(inner) = Phantom412Store(inner, 412)
 
 function ChainTables.cache_namespace(store::Phantom412Store)
     return ChainTables.cache_namespace(store.inner)
 end
 
-ChainTables.put_object_if_absent(::Phantom412Store, key, bytes) = PutOutcome(false, 412)
+function ChainTables.put_object_if_absent(store::Phantom412Store, key, bytes)
+    return PutOutcome(false, store.status)
+end
+
 ChainTables.fetch_object(store::Phantom412Store, key) = fetch_object(store.inner, key)
 ChainTables.stat_object(store::Phantom412Store, key) = stat_object(store.inner, key)
 

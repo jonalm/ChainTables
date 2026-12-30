@@ -43,9 +43,9 @@ store refuses every put as existing (`412`) and the slot is empty. In each of th
 nothing was committed, and the copy is at its head. The put is issued again, a few
 times, only while the slot is empty.
 
-Throws `CommitOutcomeUnknownError` for any other failure after the put began. After
-`sync!`, the commit happened exactly when `commit_log` shows the error's
-`transaction_hash` at its `slot`.
+Throws `CommitOutcomeUnknownError` for any other failure after the put began, also for a
+refusal when an earlier put of the call may still land. After `sync!`, the commit
+happened exactly when `commit_log` shows the error's `transaction_hash` at its `slot`.
 
 Also throws `PinnedCopyError`, `UnsupportedStoreError`, and what `sync!` throws for a
 head that the store contradicts.
@@ -171,35 +171,14 @@ end
 
 function put_commit_record(chain::Chain, chain_id, slot, bytes)
     transaction_hash = TransactionHash(Ops.transaction_hash(bytes))
-    # Any failure after the put began leaves the outcome unknown (ADR-0045).
-    found = try
-        put_record(chain, chain_id, slot, bytes)
-    catch e
-        e isa Exception || rethrow()
-        is_known_unwritten(e) || throw(
-            CommitOutcomeUnknownError(;
-                chain.bucket, chain.prefix, chain_id, slot, transaction_hash, cause = e,
-            )
-        )
-        rethrow()
-    end
+    unknown = cause -> CommitOutcomeUnknownError(;
+        chain.bucket, chain.prefix, chain_id, slot, transaction_hash, cause,
+    )
+    found = put_record(chain, chain_id, slot, bytes; unknown)
     found === nothing ||
         throw(LostRaceError(chain, chain_id, slot, found; reason = :slot_taken))
     return nothing
 end
-
-# Whether a failure of the put says that the record was not written (ADR-0045).
-# ChainTables' own errors do: a gateway's refusal, a rewritten chain.
-is_known_unwritten(::ChainTablesError) = true
-
-# A client error of the store that is not retried does too.
-function is_known_unwritten(e::TransportError)
-    status = e.status
-    return status !== nothing && 400 <= status < 500 && !is_retryable(e)
-end
-
-# Anything else leaves the outcome unknown: a failed read-back, an interrupt.
-is_known_unwritten(::Exception) = false
 
 # The local commit point (ADR-0009). The record is in the chain by now, so a head that
 # is not written leaves the next `sync!` to apply the record onto the old head.

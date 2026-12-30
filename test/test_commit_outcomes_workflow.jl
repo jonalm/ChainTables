@@ -1,6 +1,6 @@
 using Test
 using ChainTables: ChainTables, CommitOutcomeUnknownError, Ops, RewrittenChainError,
-    TransactionHash, TransportError, WriteBuilderError, commit!, commit_log, delete_rows!, head,
+    TransactionHash, TransportError, WriteBuilderError, WriteRefusedError, commit!, commit_log, delete_rows!, head,
     insert_rows!, sync!, write_builder
 
 include("fixtures/chain_copies.jl")
@@ -13,6 +13,15 @@ const UNAVAILABLE = TransportError(;
     method = "PUT", url = "p/000000000002", status = 503,
     detail = "ServiceUnavailable: Service Unavailable",
 )
+const NO_RESPONSE =
+    TransportError(; method = "PUT", url = "p/000000000002", status = nothing)
+const FORBIDDEN_READ =
+    TransportError(; method = "GET", url = "p/000000000002", status = 403)
+# Each says that its own put was not written, and nothing of an earlier one.
+const REFUSALS = [
+    TransportError(; method = "PUT", url = "p/000000000002", status = 403),
+    WriteRefusedError(; key = "p/000000000002", reason = "forbidden", detail = "403"),
+]
 const THREE_SAMPLES = [(1, "a", 1.5), (2, "b", missing), (3, "3", 3.0)]
 
 head_files(local_copy) = sort(readdir(joinpath(local_copy.path, "heads")))
@@ -144,6 +153,58 @@ end
         @test (err.value.slot, err.value.landed) == (2, nothing)
         @test sync!(local_copy).slot == 1
         @test !haskey(store.objects, slot_key(2))
+    end
+end
+
+@testset "a commit whose put landed and whose read-back is refused is unknown" begin
+    with_samples_copy() do local_copy
+        store = local_copy.chain.store
+        store.fault = function (verb, key, phase)
+            key == slot_key(2) || return nothing
+            (verb, phase) === (:put_object_if_absent, :after) && throw(NO_RESPONSE)
+            (verb, phase) === (:fetch_object, :before) && throw(FORBIDDEN_READ)
+            return nothing
+        end
+        w = sample_builder(local_copy, 3)
+        e = (@test_throws CommitOutcomeUnknownError "status = 403" commit!(w)).value
+        @test (e.slot, e.landed) == (2, nothing)
+        @test e.transaction_hash == stored_hash(store, 2)
+    end
+end
+
+@testset "a commit refused after a put that may still land is unknown" begin
+    @testset "$(nameof(typeof(refusal)))" for refusal in REFUSALS
+        with_samples_copy() do local_copy
+            store = local_copy.chain.store
+            n_puts = Ref(0)
+            store.fault = function (verb, key, phase)
+                (verb, phase) === (:put_object_if_absent, :before) || return nothing
+                n_puts[] += 1
+                throw(n_puts[] == 1 ? NO_RESPONSE : refusal)
+            end
+            before = on_disk(local_copy)
+            w = sample_builder(local_copy, 3)
+            e = (@test_throws CommitOutcomeUnknownError "403" commit!(w)).value
+            @test (e.slot, e.landed) == (2, nothing)
+            @test e.transaction_hash isa TransactionHash
+            @test on_disk(local_copy) == before
+        end
+    end
+end
+
+@testset "a commit over a store that answers false without a 412 is unknown" begin
+    with_samples_copy() do local_copy
+        # The put of the genesis record and of the table went to the inner store.
+        broken = Phantom412Store(local_copy.chain.store, 409)
+        chain = chain_in(dirname(local_copy.path); store = broken)
+        with_copy_beside(local_copy, "two"; chain) do second
+            sync!(second)
+            w = sample_builder(second, 3)
+            message = "returned created = false with status 409"
+            e = (@test_throws CommitOutcomeUnknownError message commit!(w)).value
+            @test e.cause isa ArgumentError
+            @test (e.slot, e.landed) == (2, nothing)
+        end
     end
 end
 

@@ -8,7 +8,8 @@
 #   - `:forbidden`, `:bad_request` (`REFUSED_STATUS`): it is refused with `403` or `400`.
 #   - `:lost_ack`: it arrives, and no response comes back.
 #   - `:crash_before`, `:crash_after`: the client dies before it arrives, or after.
-# - `readbacks`, one per read-back of the slot: `:ok`, or `:timeout`, with no response.
+# - `readbacks`, one per read-back of the slot: `:ok`, `:timeout`, with no response,
+#   or `:forbidden`, refused with `403`.
 # - `rival_before_put`: another client's record lands just before that attempt.
 # - `precheck_times_out`: the fetch of the head's own slot has no response.
 # - `head_unwritable`: the record is put, and the head of the local copy is not written.
@@ -284,6 +285,8 @@ function inject_fetch!(injector::Injector, key::String)
     event = get(injector.faults.readbacks, injector.n_readbacks, :ok)
     event === :timeout &&
         throw(TransportError(; method = "GET", url = key, status = nothing))
+    event === :forbidden &&
+        throw(TransportError(; method = "GET", url = key, status = 403))
     return nothing
 end
 

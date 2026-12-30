@@ -18,7 +18,8 @@ What `put_object_if_absent` reports. `created` is `true` when the key did not ex
 now holds the bytes, and `false` only for a `412 Precondition Failed`.
 
 `status` is the HTTP status that the transport saw. `created = false` must carry
-`status = 412`: `commit!` and `create_chain` refuse any other with `ArgumentError`.
+`status = 412`. Any other is an `ArgumentError` from `create_chain`, and the `cause` of a
+`CommitOutcomeUnknownError` from `commit!`.
 After a `412` the bytes in the slot decide the outcome of a commit, not the status.
 
 Examples: test/test_object_store_examples.jl
@@ -68,7 +69,8 @@ never replaces an existing key. This is the only verb that writes.
 
 Every other failed request throws `TransportError`, with the response's `status`, or
 `nothing` when no response came. `commit!` and `create_chain` put again after no
-response, a `409`, a `429` or a `5xx`. They retry no other exception.
+response, a `409`, a `429` or a `5xx`. They retry no other exception. Any other `4xx`
+with `method = "PUT"` tells `commit!` that this put wrote nothing.
 
 Examples: test/test_object_store_examples.jl
 """

@@ -26,7 +26,7 @@ A failure that says the record was not written passes through unchanged: a
 `ChainTablesError` (the gateway's refusal, a rewritten chain) and a client-error
 `TransportError` that is not retried (403, 400). A 5xx, a 409 or a timeout proves
 nothing, so retries spent on them are unknown, though the last read-back found the
-slot empty.
+slot empty. (*Amended by #110*: a refusal says so only of its own put, below.)
 
 A failed head write is the same type with `landed = true`: the record is in the
 chain, the next `sync!` applies it.
@@ -40,7 +40,7 @@ written, the slot is read back, and what it holds decides:
 | our `transaction_hash` | committed |
 | another `transaction_hash` | lost the race: `LostRaceError` |
 | nothing | not landed so far: put again, bounded |
-| no answer: the read-back failed | outcome unknown, `landed = nothing` |
+| no answer: the read-back failed, with any status | outcome unknown, `landed = nothing` |
 
 - **A `412` whose read-back finds a record is terminal.** The put is not issued again,
   whichever record it is. A `412` alone is not a verdict: a put reported as timed out
@@ -50,6 +50,12 @@ written, the slot is read back, and what it holds decides:
   or no response, the outcome is unknown, since that put may still land. If every
   attempt was a `412` with nothing in the slot, the store contradicts itself, and that
   is `RewrittenChainError`.
+- **A refusal speaks only for its own put.** It says that the record was not written
+  when the put itself was refused (a gateway's refusal, or a client error that is not
+  retried) and no earlier attempt was left open. A `403` to the read-back, or to a
+  gateway store's own check of a `200`, says nothing of a put that went before it. Nor
+  does a refusal after an attempt that ended in a 5xx, a 409, a 429 or no response.
+  Both are unknown, with the refusal as `cause`.
 - **Anything else after the put began that is not proven unwritten is unknown**, and
   carries the chain id, the slot, our transaction hash and `landed`: `true` when the
   record is in the chain and only the head was not written, else `nothing`. It is

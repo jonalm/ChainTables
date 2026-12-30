@@ -79,8 +79,9 @@ So the transport owes the protocol only *the PUT succeeded* or *it did not*, plu
 text for the error message. The read-back is promoted from a disambiguation to
 **the authority**. Owning the client means we get a real status anyway, and
 `PutOutcome` carries it — but the outcome of a commit does not depend on it. (*Amended by
-#110*: the port does hold a store to it: `created = false` with any other status than
-`412` is refused with `ArgumentError`.)
+#110*: the port does hold a store to it. `created = false` with any other status than
+`412` is an `ArgumentError` from `create_chain`, and the `cause` of a
+`CommitOutcomeUnknownError` from `commit!`.)
 
 No status protects against a transport that silently *drops* the
 `If-None-Match: *` header: that PUT simply succeeds and forks the chain. The
