@@ -17,6 +17,8 @@ const BOOL_INSERT = Dict{String, Any}(
 )
 const FROZEN_RECORDS =
     TOML.parsefile(joinpath(@__DIR__, "data", "frozen_records.toml"))["record"]
+const REJECTION_VECTORS =
+    TOML.parsefile(joinpath(@__DIR__, "data", "rejection_vectors.toml"))
 const NEXT_MOVE = "the chain is dead beyond this slot. A new chain is the recovery."
 
 # The wire form of the slot 1 record with fields replaced, added, or (`nothing`) removed.
@@ -26,6 +28,16 @@ function changed(; changes...)
         value === nothing ? delete!(wire, string(field)) : (wire[string(field)] = value)
     end
     return wire
+end
+
+function is_deterministic_cbor_map(bytes)
+    item = try
+        CBOR.decode(bytes)
+    catch e
+        e isa CBOR.DecodeError || rethrow()
+        return false
+    end
+    return item isa AbstractDict
 end
 
 client_with(extra...) = merge(GOOD_CLIENT, Dict{String, Any}(extra...))
@@ -210,6 +222,21 @@ end
             MalformedRecordError, case.fragment, decoded(case.wire; slot = case.slot)
         )
     end
+end
+
+@testset "decode_record reads the control of the rejection vectors: $(vector["name"])" for
+    vector in REJECTION_VECTORS["accepted"]
+
+    @test Ops.decode_record(hex2bytes(vector["bytes"])) isa Record
+end
+
+# The gateway's suite reads the same file (ADR-0035).
+@testset "decode_record refuses a rejection vector: $(vector["name"])" for vector in
+    REJECTION_VECTORS["refused"]
+
+    bytes = hex2bytes(vector["bytes"])
+    @test_throws MalformedRecordError Ops.decode_record(bytes)
+    @test is_deterministic_cbor_map(bytes) == vector["julia_only"]
 end
 
 @testset "decode_record names the slot and the chain, and gives the next move" begin
