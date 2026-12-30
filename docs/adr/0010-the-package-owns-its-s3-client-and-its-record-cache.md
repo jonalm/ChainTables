@@ -48,8 +48,10 @@ those of `cache_namespace`.
 5. `stat_object` and `list_objects` report the same `ObjectMeta` for a key: the size of
    the bytes, and the time of the put in whole seconds since the epoch.
 6. `list_objects` returns every key under the prefix, however many pages the store
-   answers in. The prefix is compared by bytes, so half of a code point matches.
-   `start_after` is exclusive, and compared by bytes. The order is not promised.
+   answers in. The prefix is whole characters, compared exactly: `e` does not match
+   `é`. What a prefix that ends inside a character lists is not promised, since nobody
+   has asked S3 and nothing needs it. `start_after` is exclusive, and compared by
+   bytes. The order is not promised.
 7. A failed request throws `TransportError`, never `nothing` or an empty listing:
    `status` is the response's, or `nothing` when no response came. A gateway's refusal
    of a put is `WriteRefusedError` (ADR-0028). A put that may have written, and cannot
@@ -233,7 +235,7 @@ Two properties are load-bearing and are recorded as such:
   refuse `put_object_if_absent` on an existing key; return `nothing` for absent
   and raise for failure, never conflating them; return listings **shuffled**, so
   a test that relies on order fails; report whole-second `modified` values that
-  can **tie**; and match prefixes by bytes.
+  can **tie**; and match prefixes exactly (rule 6 above).
 - **Cold-start replay loses rclone's parallel bulk transfer.** Fetching many
   records now means many ordinary HTTP GETs. That matters only if cold start turns
   out to be download-bound, which is the performance-envelope question the map has

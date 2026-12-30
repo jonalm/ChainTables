@@ -96,8 +96,7 @@ function stat_object end
 """
     list_objects(store, prefix; start_after = nothing)
 
-Return the `ObjectMeta` of every object whose key starts with `prefix`, compared by
-bytes.
+Return the `ObjectMeta` of every object whose key starts with `prefix`.
 
 The order is not promised. An empty listing is an empty vector.
 
@@ -156,11 +155,3 @@ end
 # The largest record that `commit!` and `create_chain` put through `store`, in bytes
 # (ADR-0006). A gateway store has a lower cap (ADR-0028).
 record_cap(::AbstractObjectStore) = Ops.MAX_RECORD_BYTES
-
-# `list_objects` compares by bytes (ADR-0010): half of a multi-byte code point is a
-# legal prefix, which `startswith` refuses.
-function startswith_bytes(key::AbstractString, prefix::AbstractString)
-    key_bytes, prefix_bytes = codeunits(key), codeunits(prefix)
-    length(prefix_bytes) <= length(key_bytes) || return false
-    return view(key_bytes, eachindex(prefix_bytes)) == prefix_bytes
-end

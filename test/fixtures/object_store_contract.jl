@@ -15,7 +15,7 @@ const LISTINGS = [
     (name = "a prefix", prefix = "p/", start_after = nothing, keys = LISTED_UNDER_P),
     (name = "a prefix that no key has", prefix = "z", start_after = nothing, keys = []),
     (
-        name = "half of a code point", prefix = String([0xc3]), start_after = nothing,
+        name = "a prefix that is not ASCII", prefix = "é", start_after = nothing,
         keys = LISTED_UNDER_E_ACUTE,
     ),
     (

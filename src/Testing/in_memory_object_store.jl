@@ -138,7 +138,7 @@ function object_meta(store::InMemoryObjectStore, key::String)
 end
 
 function is_listed(key::String, prefix::String, start_after)
-    startswith_bytes(key, prefix) || return false
+    startswith(key, prefix) || return false
     return start_after === nothing || cmp(key, String(start_after)) > 0
 end
 
