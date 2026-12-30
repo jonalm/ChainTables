@@ -49,11 +49,12 @@ function put_record(chain::Chain, chain_id, slot, bytes; unknown = identity)
 end
 
 # Whether a failure of a put says that this put wrote nothing. ChainTables' own errors
-# do: a gateway's refusal, a gateway that fills another bucket.
+# do: a gateway's refusal, a gateway that fills another bucket, a login that expired
+# before the put was sent. A store that may have written throws none of them (ADR-0010).
 is_put_refusal(::ChainTablesError) = true
 
-# So does a client error that is not retried, if the put is what it answers: a gateway
-# store reads S3 after the gateway's `200`, and a `403` there comes after the write.
+# So does a client error that is not retried, if the put is what it answers: a store may
+# read after it wrote, and a `403` there says nothing of the write.
 function is_put_refusal(e::TransportError)
     status = e.status
     return e.method == "PUT" && status !== nothing && 400 <= status < 500 &&

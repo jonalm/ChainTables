@@ -123,8 +123,9 @@ sixteenth `ChainTablesError`, raised by `commit!` and `create_chain`, never
 retried, before the record is cached or applied. S3 is read-after-write
 consistent, so absence is a verdict and not a race; a stat that itself fails is
 a retryable `TransportError`, and the re-issued put's `412` hands the decision
-to ADR-0010's read-back as usual. (*Amended by #110*: a check that S3 refuses with a
-`403` is not retried, and leaves a commit's outcome unknown, ADR-0045.)
+to ADR-0010's read-back as usual. (*Amended by #110*: every check
+that fails is such a `TransportError`, with no status, whatever stopped it. The gateway
+has written by then, so the put is open, ADR-0045.)
 
 *Amended by ADR-0035 (#75)*: the check is a `GET` whose bytes must equal the
 record sent; absent or other bytes are `GatewayMismatchError`.

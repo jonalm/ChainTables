@@ -52,7 +52,9 @@ those of `cache_namespace`.
    `start_after` is exclusive, and compared by bytes. The order is not promised.
 7. A failed request throws `TransportError`, never `nothing` or an empty listing:
    `status` is the response's, or `nothing` when no response came. A gateway's refusal
-   of a put is `WriteRefusedError` (ADR-0028).
+   of a put is `WriteRefusedError` (ADR-0028). A put that may have written, and cannot
+   say so, throws `TransportError` with `status = nothing`: a client error to the put,
+   or another `ChainTablesError`, tells `commit!` that it wrote nothing (ADR-0045).
 
 A key is 1 to 1024 bytes, which is S3's rule. The port does not check it: a chain's
 prefix is at most 100 characters (ADR-0034), so no key of the package's own comes near.

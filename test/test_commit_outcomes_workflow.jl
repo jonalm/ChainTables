@@ -190,6 +190,18 @@ end
             @test on_disk(local_copy) == before
         end
     end
+@testset "a commit over a store whose own read after the write is refused is unknown" begin
+    with_samples_copy() do local_copy
+        store = local_copy.chain.store
+        refuse = () -> throw(FORBIDDEN_READ)
+        store.fault = FaultAt(:put_object_if_absent, nothing, :after, refuse)
+        w = sample_builder(local_copy, 3)
+        e = (@test_throws CommitOutcomeUnknownError "status = 403" commit!(w)).value
+        @test (e.slot, e.landed) == (2, nothing)
+        @test e.transaction_hash == stored_hash(store, 2)
+    end
+end
+
 end
 
 @testset "a commit over a store that answers false without a 412 is unknown" begin

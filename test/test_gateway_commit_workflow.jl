@@ -1,7 +1,8 @@
 # `create_chain` and `commit!` through the loopback gateway into the loopback S3, with the
 # author from the STS double. The store is built directly, to point it at the doubles.
 using Test
-using ChainTables: ChainTables, Chain, CommitOutcomeUnknownError, GatewayMismatchError, Ops, WriteBuilderError,
+using ChainTables: ChainTables, Chain, CommitOutcomeUnknownError,
+    CredentialsExportError, GatewayMismatchError, Ops, WriteBuilderError,
     WriteRefusedError, column!, commit!, create_chain, create_table!, head, insert_rows!,
     primary_key!, sync!, table, write_builder
 
@@ -58,6 +59,35 @@ function create_samples!(local_copy)
     end
     insert_rows!(w, :samples, [(id = 1, note = "through the gateway")])
     return commit!(w; comment = "gated")
+end
+
+# A credentials callable that fails once the bucket holds one of the keys.
+mutable struct ExpiringLogin
+    const s3::S3TestServer
+    expires_after::Vector{String}
+end
+
+function (login::ExpiringLogin)()
+    any(key -> haskey(login.s3.objects, key), login.expires_after) || return GWTEST_CREDS
+    throw(CredentialsExportError(; reason = :login_needed, detail = "login expired"))
+end
+
+function with_expiring_login(f)
+    return with_gateway(; policy = POLICY) do world
+        mktempdir() do dir
+            login = ExpiringLogin(world.s3, [])
+            store = gateway_store(world; credentials = login)
+            cache_dir = joinpath(dir, "cache")
+            chain =
+                Chain("bkt", PREFIX; store, cache_dir, assume_first_writer_wins = true)
+            create_chain(chain)
+            local_copy = ChainTables.open(chain, joinpath(dir, "a"))
+            sync!(local_copy)
+            create_samples!(local_copy)
+            f((; world, dir, store, login, local_copy))
+            close(local_copy)
+        end
+    end
 end
 
 # A chain through the gateway at slot 1, and a local copy at its head.
@@ -174,6 +204,61 @@ end
         e = (@test_throws CommitOutcomeUnknownError "AccessDenied" commit!(w)).value
         @test (e.slot, e.landed) == (2, nothing)
         @test e.transaction_hash == Ops.transaction_hash(world.s3.objects[SLOT_2])
+    end
+end
+
+@testset "commit! through a gateway is unknown when the login expires after a 200" begin
+    with_expiring_login() do (; world, local_copy, login)
+        w = notes_builder(local_copy, 2, "landed")
+        login.expires_after = [SLOT_2]
+        e = (@test_throws CommitOutcomeUnknownError "login expired" commit!(w)).value
+        @test (e.slot, e.landed) == (2, nothing)
+        @test e.transaction_hash == Ops.transaction_hash(world.s3.objects[SLOT_2])
+    end
+end
+
+@testset "commit! through a gateway settles a 200 whose check fails once" begin
+    with_gateway_copy() do (; world, local_copy)
+        n_failed = Ref(0)
+        world.s3.respond = function (request)
+            _is_check = request.method == "GET" && endswith(request.path, SLOT_2)
+            (_is_check && n_failed[] == 0) || return nothing
+            n_failed[] += 1
+            return (503, [], s3test_error("SlowDown", "Reduce your request rate"))
+        end
+        done = commit!(notes_builder(local_copy, 2, "checked twice"))
+        @test n_failed[] == 1
+        @test (done.slot, head(local_copy).slot) == (2, 2)
+        @test done.transaction_hash == Ops.transaction_hash(world.s3.objects[SLOT_2])
+    end
+end
+
+@testset "create_chain through a gateway settles a 200 whose check fails once" begin
+    with_gateway(; policy = POLICY) do world
+        mktempdir() do dir
+            n_gets = Ref(0)
+            world.s3.respond = function (request)
+                request.method == "GET" || return nothing
+                n_gets[] += 1
+                n_gets[] == 1 || return nothing
+                return (403, [], s3test_error("AccessDenied", "Access Denied"))
+            end
+            created = create_chain(gateway_chain(world, dir))
+            stored = world.s3.objects[PREFIX * "/000000000000"]
+            @test created.transaction_hash == Ops.transaction_hash(stored)
+        end
+    end
+end
+
+@testset "create_chain through a gateway throws the expired login after a 200" begin
+    with_expiring_login() do (; world, dir, store, login)
+        chain = Chain(
+            "bkt", "exp/other"; store, cache_dir = joinpath(dir, "cache"),
+            assume_first_writer_wins = true,
+        )
+        login.expires_after = ["exp/other/000000000000"]
+        @test_throws CredentialsExportError "login expired" create_chain(chain)
+        @test haskey(world.s3.objects, "exp/other/000000000000")
     end
 end
 

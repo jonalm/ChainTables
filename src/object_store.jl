@@ -69,8 +69,11 @@ never replaces an existing key. This is the only verb that writes.
 
 Every other failed request throws `TransportError`, with the response's `status`, or
 `nothing` when no response came. `commit!` and `create_chain` put again after no
-response, a `409`, a `429` or a `5xx`. They retry no other exception. Any other `4xx`
-with `method = "PUT"` tells `commit!` that this put wrote nothing.
+response, a `409`, a `429` or a `5xx`. They retry no other exception.
+
+Any other `4xx` with `method = "PUT"`, or any other `ChainTablesError`, tells `commit!`
+that this put wrote nothing. A store that may have written, and fails before it can say
+so, throws `TransportError` with `status = nothing`.
 
 Examples: test/test_object_store_examples.jl
 """

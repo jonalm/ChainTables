@@ -26,14 +26,17 @@ A failure that says the record was not written passes through unchanged: a
 `ChainTablesError` (the gateway's refusal, a rewritten chain) and a client-error
 `TransportError` that is not retried (403, 400). A 5xx, a 409 or a timeout proves
 nothing, so retries spent on them are unknown, though the last read-back found the
-slot empty. (*Amended by #110*: a refusal says so only of its own put, below.)
+slot empty. (*Amended by #110*: "a `ChainTablesError`" is too wide, since a
+`TransportError` is one too. What says so is a gateway's refusal, a gateway that fills
+another bucket, a client error in answer to the put itself, a `412` at every attempt
+over an empty slot, and a failure before anything was sent, such as an expired login.
+Each says so only while no earlier put is open, below.)
 
 A failed head write is the same type with `landed = true`: the record is in the
 chain, the next `sync!` applies it.
 
-*Amended by #110*: **how a commit ends**, once its put began. After a put that did not
-create the key, for whatever reason, unless the failure says that the record was not
-written, the slot is read back, and what it holds decides:
+*Amended by #110*: **how a commit ends**, once its put began. After a `412`, or a
+failure that is retried, the slot is read back, and what it holds decides:
 
 | The read-back finds | The commit |
 | --- | --- |
@@ -46,19 +49,28 @@ written, the slot is read back, and what it holds decides:
   whichever record it is. A `412` alone is not a verdict: a put reported as timed out
   can land late, and the next attempt then gets a `412` for our own record.
 - **An empty slot means "try again", never "not committed".** Once the attempts are
-  spent the caller gets one of two answers. If any attempt ended in a 5xx, a 409, a 429
-  or no response, the outcome is unknown, since that put may still land. If every
+  spent the caller gets one of two answers. If any attempt left its put **open** (it
+  ended in a 5xx, a 409, a 429 or no response, or in a `200` whose check failed), the
+  outcome is unknown, since that put may have landed or may still land. If every
   attempt was a `412` with nothing in the slot, the store contradicts itself, and that
   is `RewrittenChainError`.
 - **A refusal speaks only for its own put.** It says that the record was not written
   when the put itself was refused (a gateway's refusal, or a client error that is not
-  retried) and no earlier attempt was left open. A `403` to the read-back, or to a
-  gateway store's own check of a `200`, says nothing of a put that went before it. Nor
-  does a refusal after an attempt that ended in a 5xx, a 409, a 429 or no response.
-  Both are unknown, with the refusal as `cause`.
+  retried) and no earlier put is open. A `403` to the read-back says nothing of the put
+  before it. Nor does a refusal that follows an open put. Both are unknown, with the
+  refusal as `cause`.
+- **A gateway's `200` whose check fails leaves that put open**, whatever stopped the
+  check: S3's answer, no answer, or credentials that ran out. The gateway has written
+  by then, so the store reports a put with no answer, and the slot is read back like
+  after any other. A check that worked and found another record, or none, is
+  `GatewayMismatchError` (ADR-0029).
+- **A failure to clean up never replaces the commit's own error.** The files of a
+  failed commit are swept on the way out (ADR-0009). When that fails too, the caller
+  still gets the error that says how the commit ended, and a later sweep takes the
+  files.
 - **Anything else after the put began that is not proven unwritten is unknown**, and
   carries the chain id, the slot, our transaction hash and `landed`: `true` when the
-  record is in the chain and only the head was not written, else `nothing`. It is
+  record is in the chain and only the write of the head failed, else `nothing`. It is
   never `false`: a record known not to be written has an error of its own.
 
 How many attempts, and how long between them, is not part of the rule.

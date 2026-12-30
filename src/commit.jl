@@ -38,10 +38,10 @@ Throws `WriteBuilderError` for a spent or empty builder, an op that the tables r
 or a record over the cap; `StaleHeadError` when the builder is behind the copy or the
 copy behind the chain; `LostRaceError` when another client's record took the slot;
 `WriteRefusedError` when a gateway refuses the record; `TransportError` when the store
-refuses the put with a client error, such as a `403`; `RewrittenChainError` when the
-store refuses every put as existing (`412`) and the slot is empty. In each of these
-nothing was committed, and the copy is at its head. The put is issued again, a few
-times, only while the slot is empty.
+refuses the put with a client error, such as a `403`; `CredentialsExportError` when the
+login expired before the put; `RewrittenChainError` when the store refuses every put as
+existing (`412`) and the slot is empty. In each of these nothing was committed, and the
+copy is at its head. The put is issued again, a few times, only while the slot is empty.
 
 Throws `CommitOutcomeUnknownError` for any other failure after the put began, also for a
 refusal when an earlier put of the call may still land. After `sync!`, the commit
