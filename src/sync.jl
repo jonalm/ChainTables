@@ -133,14 +133,18 @@ function replay!(local_copy::LocalCopy, first::Integer, last::Integer; clock = t
 end
 
 # Runs `f()`. When it throws, the loaded tables are dropped on the way out, so the copy
-# stays at its head and loads again from the head's files (ADR-0009).
+# stays at its head and loads again from the head's files (ADR-0009). The caller gets the
+# error of `f`, also when the sweep fails: it may say that a record landed (ADR-0045),
+# and the next sweep takes the files.
 function with_rollback(f, local_copy::LocalCopy)
-    _is_done = false
     try
-        result = f()
-        _is_done = true
-        return result
-    finally
-        _is_done || discard!(local_copy)
+        return f()
+    catch
+        try
+            discard!(local_copy)
+        catch cleanup
+            @debug "the sweep of a failed call failed" local_copy.path cleanup
+        end
+        rethrow()
     end
 end

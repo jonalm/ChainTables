@@ -4,8 +4,8 @@ const NO_OPS = "commit!(w): the builder has no ops; a record after genesis carri
 const DIVERGED = "the local copy diverged from the chain after its head was applied, so " *
     "nothing is committed onto it"
 
-const HEAD_NOT_WRITTEN = "the record is in the chain, and the head of the local copy " *
-    "was not written"
+const HEAD_WRITE_FAILED = "the record is in the chain, and the write of the local " *
+    "copy's head failed"
 
 """
     write_builder(local_copy)
@@ -194,7 +194,7 @@ function write_commit_head!(local_copy::LocalCopy, chain::Chain, transaction_has
         throw(
             CommitOutcomeUnknownError(;
                 chain.bucket, chain.prefix, head_file.chain_id, slot, transaction_hash,
-                landed = true, cause = e, detail = HEAD_NOT_WRITTEN,
+                landed = true, cause = e, detail = HEAD_WRITE_FAILED,
             )
         )
     end

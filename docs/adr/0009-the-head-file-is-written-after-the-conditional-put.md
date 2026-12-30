@@ -19,7 +19,7 @@ sweep
 
 Anything else stops before the head. The old head and its files are untouched;
 the failed commit sweeps the new table files at once (the next open sweeps them if
-the process died), and the touched tables load again from the old head's files. Nothing is rolled
+the process died, or if this sweep fails, which never hides the commit's own error, ADR-0045), and the touched tables load again from the old head's files. Nothing is rolled
 back because nothing was committed locally.
 
 Rewritten by issue #26. The first version of this ADR wrapped the PUT inside

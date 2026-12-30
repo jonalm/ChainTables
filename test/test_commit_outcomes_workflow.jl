@@ -29,6 +29,24 @@ table_files(local_copy) = sort(readdir(joinpath(local_copy.path, "tables")))
 on_disk(local_copy) = (head_files(local_copy), table_files(local_copy), head(local_copy))
 n_puts(store, slot) = n_requests(store, :put_object_if_absent, slot_key(slot))
 
+# The sweep takes files, and a directory that is not empty cannot be deleted as one.
+function plant_unsweepable!(path)
+    mkpath(path)
+    write(joinpath(path, "kept"), "")
+    return nothing
+end
+
+const CASES_OF_A_FAILED_SWEEP = [
+    (
+        name = "the put is answered", after_put = () -> nothing, landed = true,
+        message = "the record is in the chain",
+    ),
+    (
+        name = "the answer is lost", after_put = () -> throw(ErrorException("dropped")),
+        landed = nothing, message = "cause = dropped",
+    ),
+]
+
 function sample_builder(local_copy, id)
     w = write_builder(local_copy)
     insert_rows!(w, :samples, [(; id, label = string(id), mass = Float64(id))])
@@ -172,6 +190,18 @@ end
     end
 end
 
+@testset "a commit over a store whose own read after the write is refused is unknown" begin
+    with_samples_copy() do local_copy
+        store = local_copy.chain.store
+        refuse = () -> throw(FORBIDDEN_READ)
+        store.fault = FaultAt(:put_object_if_absent, nothing, :after, refuse)
+        w = sample_builder(local_copy, 3)
+        e = (@test_throws CommitOutcomeUnknownError "status = 403" commit!(w)).value
+        @test (e.slot, e.landed) == (2, nothing)
+        @test e.transaction_hash == stored_hash(store, 2)
+    end
+end
+
 @testset "a commit refused after a put that may still land is unknown" begin
     @testset "$(nameof(typeof(refusal)))" for refusal in REFUSALS
         with_samples_copy() do local_copy
@@ -190,18 +220,6 @@ end
             @test on_disk(local_copy) == before
         end
     end
-@testset "a commit over a store whose own read after the write is refused is unknown" begin
-    with_samples_copy() do local_copy
-        store = local_copy.chain.store
-        refuse = () -> throw(FORBIDDEN_READ)
-        store.fault = FaultAt(:put_object_if_absent, nothing, :after, refuse)
-        w = sample_builder(local_copy, 3)
-        e = (@test_throws CommitOutcomeUnknownError "status = 403" commit!(w)).value
-        @test (e.slot, e.landed) == (2, nothing)
-        @test e.transaction_hash == stored_hash(store, 2)
-    end
-end
-
 end
 
 @testset "a commit over a store that answers false without a 412 is unknown" begin
@@ -226,7 +244,7 @@ end
         w = sample_builder(local_copy, 3)
         heads = joinpath(local_copy.path, "heads")
         chmod(heads, 0o555)
-        not_written = "the head of the local copy was not written"
+        not_written = "the write of the local copy's head failed"
         err = try
             @test_throws CommitOutcomeUnknownError not_written commit!(w)
         finally
@@ -239,6 +257,27 @@ end
         # The next sync applies the copy's own record onto the old head.
         @test sync!(local_copy).slot == 2
         @test isequal(sample_rows(local_copy), THREE_SAMPLES)
+    end
+end
+
+@testset "a sweep that fails after the put does not hide how the commit ended" begin
+    @testset "$(case.name)" for case in CASES_OF_A_FAILED_SWEEP
+        with_samples_copy() do local_copy
+            store = local_copy.chain.store
+            orphan = joinpath(local_copy.path, "tables", "f"^64)
+            store.fault = FaultAt(
+                :put_object_if_absent, nothing, :after,
+                () -> (plant_unsweepable!(orphan); case.after_put()),
+            )
+            w = sample_builder(local_copy, 3)
+            e = (@test_throws CommitOutcomeUnknownError case.message commit!(w)).value
+            @test (e.slot, e.landed) == (2, case.landed)
+            @test e.transaction_hash == stored_hash(store, 2)
+            store.fault = no_fault
+            rm(orphan; recursive = true)
+            @test sync!(local_copy).slot == 2
+            @test isequal(sample_rows(local_copy), THREE_SAMPLES)
+        end
     end
 end
 
