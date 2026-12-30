@@ -1,5 +1,5 @@
-# The determinism vector's cells (ADR-0022, #34 §4): the Julia compat floor, on every
-# runner GitHub offers. test/test_model_fingerprint.jl asserts one literal
+# The determinism vector's cells (ADR-0022, #34 §4): the Julia compat floor, on x86-64
+# of each OS and on aarch64 Linux. test/test_model_fingerprint.jl asserts one literal
 # state_fingerprint and test/test_ops_apply.jl one literal transaction_hash in every
 # cell; a red cell here is a chain break, not a flake.
 name: CI
@@ -22,7 +22,6 @@ jobs:
           - ubuntu-latest               # x86-64
           - ubuntu-24.04-arm            # aarch64
           - macos-15-intel              # x86-64
-          - macos-latest                # aarch64
           - windows-latest              # x86-64
     steps:
       - uses: actions/checkout@v4

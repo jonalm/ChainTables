@@ -97,8 +97,9 @@ catches the day someone breaks it. One fixed op sequence, with one literal
 `state_fingerprint` and one literal `transaction_hash` asserted identical in
 every cell. Two axes: Julia version (the compat floor, 1.13; amended with the julia-style adoption,
 which dropped the latest-release cell)
-and the runners that exist (ubuntu x86-64 and aarch64, macOS x86-64 and
-aarch64, windows x86-64). The vector covers `-0.0`, an int64 at `2^63-1` and a
+and the runners (ubuntu x86-64 and aarch64, macOS x86-64, windows x86-64; amended
+2026-12-30, which dropped the macOS aarch64 cell for its queue time. Ubuntu keeps
+aarch64 covered, and the maintainer runs the suite on macOS). The vector covers `-0.0`, an int64 at `2^63-1` and a
 non-ASCII TEXT primary key. Checking the literals in also discharges the
 frozen-encoder obligation ADR-0006 and ADR-0007 impose. It is a test fixture
 with no public entry point.
